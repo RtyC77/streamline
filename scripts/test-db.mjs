@@ -14,7 +14,7 @@ const ids = Array.from({ length: 10 }, () => randomUUID()),
   tabs = ids.map(() => randomUUID());
 await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema realtime;
  create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz,
-   is_anonymous boolean not null default false,raw_user_meta_data jsonb,
+   is_anonymous boolean not null default false,raw_user_meta_data jsonb,raw_app_meta_data jsonb,
    created_at timestamptz not null default now(),last_sign_in_at timestamptz,
    confirmation_token text,updated_at timestamptz);
  create table auth.one_time_tokens(user_id uuid,token_type text);
@@ -517,6 +517,8 @@ try {
   await admin("update auth.users set last_sign_in_at=now() where id=$1", [ids[0]]);
   await db.exec(await readFile(new URL("../supabase/migrations/202611120011_accounts.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/202611120012_staff_confirm_email.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/202611120013_staff_delete_user.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/202612010014_username_login_and_room_capacity.sql", import.meta.url), "utf8"));
   await db.exec("set role anon");
   await denied(() => rpc("list_rooms", [25, 0]), "visitante não acessa o catálogo");
   await denied(() => rpc("join_room", [token, "Visitante", tabs[1]]), "visitante não entra por convite");
@@ -544,6 +546,7 @@ try {
   await denied(() => rpc("create_listed_room", ["Falso", tabs[10], 5, "public", null]), "RPC de criação listada exige permissão");
   await denied(() => db.query("insert into public.rooms(created_by) values($1)", [newcomer]), "tabela de salas rejeita criação direta");
   await denied(() => rpc("staff_users", []), "usuário comum não lista usuários diretamente");
+  await denied(() => rpc("staff_delete_user", [unverified, "pending@example.test", 0]), "usuário comum não remove contas");
   await denied(() => rpc("staff_confirm_email", [unverified, "pending@example.test"]), "usuário comum não confirma outra conta");
   await denied(() => rpc("staff_update_user", [newcomer, "grant_rooms", 0]), "usuário comum não altera permissões");
   await denied(() => rpc("bootstrap_streamlite_superadmin", [ids[0]]), "usuário comum não chama bootstrap");
@@ -555,6 +558,14 @@ try {
   const rod = (await rpc("staff_users", ["ropolatto", "active", "superadmin", 0]))[0];
   ok(rod?.username === "Rod" && rod?.can_create_rooms && rod?.last_sign_in_at, "Rod acessa o painel com dados de último login");
   ok((await rpc("staff_audit", [0])).filter(row => row.action === "bootstrap").length === 1, "bootstrap idempotente");
+  await as(5);
+  await rpc("leave_room", [lockedRoom.room.id, tabs[5]]);
+  await as(10);
+  const newcomerEntry = await rpc("join_listed_room", [lockedRoom.room.id, "Nova", tabs[10], password]);
+  ok(newcomerEntry.members?.some(member => member.user_id === newcomer),
+    "conta recém-criada pode entrar em sala antes da autorização para criar");
+  await rpc("leave_room", [lockedRoom.room.id, tabs[10]]);
+  await as(0);
   await denied(() => rpc("staff_update_user", [rod.id, "block", rod.version]), "SuperAdmin não modifica a própria permissão");
   await denied(() => admin("update public.profiles set status='blocked' where id=$1", [rod.id]), "banco preserva último SuperAdmin ativo");
   await denied(() => admin("delete from auth.users where id=$1", [rod.id]), "exclusão no Auth preserva último SuperAdmin ativo");
@@ -586,6 +597,24 @@ try {
   ok((await rpc("join_listed_room", [protectedRoom.room.id, "Forjado", tabs[2], null])).error?.includes("Senha"), "senha de sala preservada");
   const joined = await rpc("join_listed_room", [protectedRoom.room.id, "Forjado", tabs[2], password]);
   ok(joined.streams[0]?.session_id === stream && joined.members.some(m => m.user_id === ids[2] && m.nickname === "Outro"), "contas ativas entram e encontram transmissões existentes");
+  const roomId = protectedRoom.room.id;
+  await denied(() => rpc("set_room_capacity", [roomId, tabs[2], 8]), "participante comum não pode alterar a capacidade");
+  await as(10);
+  await denied(() => rpc("set_room_capacity", [roomId, randomUUID(), 8]), "controle da capacidade exige a aba do criador");
+  await denied(() => rpc("set_room_capacity", [roomId, tabs[10], 9]), "capacidade acima de oito é recusada");
+  const enlarged = await rpc("set_room_capacity", [roomId, tabs[10], 8]);
+  ok(enlarged.room.max_members === 8 && enlarged.room.channel_epoch === joined.room.channel_epoch && enlarged.streams[0]?.session_id === stream,
+    "criador aumenta capacidade e mantém a transmissão e o tópico");
+  await as(3);
+  ok((await rpc("join_listed_room", [roomId, "Terceiro", tabs[3], password])).room.max_members === 8, "admissão lê o limite atualizado");
+  await as(10);
+  await denied(() => rpc("set_room_capacity", [roomId, tabs[10], 2]), "redução abaixo da ocupação atual é recusada");
+  await as(3);
+  await rpc("leave_room", [roomId, tabs[3]]);
+  await as(10);
+  ok((await rpc("set_room_capacity", [roomId, tabs[10], 2])).room.max_members === 2, "criador reduz o limite após a saída");
+  await as(3);
+  ok((await rpc("join_listed_room", [roomId, "Terceiro", tabs[3], password])).error?.includes("2 participantes"), "admissão aplica a capacidade reduzida");
   await as(1);
   await rpc("staff_update_user", [newcomer, "revoke_rooms", 1]);
   await as(10);
@@ -621,6 +650,49 @@ try {
   await as(0);
   ok((await rpc("staff_rooms", [])).some(room => room.id === protectedRoom.room.id), "Rod mantém administração das salas após a transição");
   ok(await rpc("staff_close_room", [protectedRoom.room.id]), "Rod consegue finalizar e auditar sala");
+  await as(1);
+  await denied(() => rpc("staff_delete_user", [rod.id, "ropolatto77@gmail.com", rod.version]), "conta administrativa protegida contra remoção");
+  await denied(() => rpc("staff_delete_user", [unverified, "pending@example.test", 1]), "remoção rejeita versão desatualizada");
+  await rpc("staff_delete_user", [unverified, "pending@example.test", 0]);
+  ok((await rpc("staff_users", ["pending@example.test"])).length === 0, "conta removida sai do painel");
+  const deletion = (await rpc("staff_audit", [0]))[0];
+  ok(deletion.action === "delete_user" && deletion.actor_id === ids[1] &&
+    deletion.target_id === unverified && deletion.new_state.deleted, "remoção mantém histórico com autor e conta");
+  const reregisteredId = randomUUID();
+  await admin(`insert into auth.users(id,email,raw_user_meta_data)
+    values($1,'pending@example.test','{"username":"Pendente"}')`, [reregisteredId]);
+  await as(1);
+  const [registeredAgain] = await rpc("staff_users", ["pending@example.test"]);
+  ok(registeredAgain?.id === reregisteredId && !registeredAgain.email_confirmed_at &&
+    !registeredAgain.can_create_rooms, "mesmo e-mail e usuário podem ser cadastrados novamente com permissões padrão");
+  const usernameAccount = randomUUID();
+  const internalEmail = `u${randomUUID().replaceAll("-", "")}@accounts.streamlite.invalid`;
+  await admin(`insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
+    values($1,$2,now(),'{"username":"LoginNovo"}','{"streamlite_login":"username"}')`, [usernameAccount, internalEmail]);
+  await db.exec("reset role; set role anon");
+  ok(await rpc("username_login_email", [" loginnovo "]) === internalEmail, "login por nome resolve o identificador interno sem distinguir maiúsculas");
+  ok(await rpc("username_login_email", ["Nova"]) === null, "consulta pública não revela o e-mail de uma conta antiga");
+  await denied(() => rpc("registration_username_taken", ["Nova"]), "consulta de cadastro é restrita à Edge Function");
+  await db.exec("reset role; set role service_role");
+  ok(await rpc("registration_username_taken", ["LOGINNOVO"]) && await rpc("registration_username_taken", ["Nova"]) &&
+    !await rpc("registration_username_taken", ["Disponivel"]), "cadastro consulta nomes ocupados por contas novas e antigas");
+  const usernameTab = randomUUID();
+  ids.push(usernameAccount);
+  await as(ids.length - 1);
+  await denied(() => rpc("create_listed_room", ["LoginNovo", usernameTab, 4, "public", null]), "conta por nome também precisa de autorização para criar salas");
+  ok(await rpc("update_own_username", ["NovoNome"]) === "NovoNome", "conta por nome pode alterar seu nome de usuário");
+  await db.exec("reset role");
+  await db.exec(await readFile(new URL("../supabase/migrations/202612010015_legacy_username_login.sql", import.meta.url), "utf8"));
+  await db.exec("set role anon");
+  await denied(() => rpc("username_login_email", ["Nova"]), "visitante não acessa a consulta de identidades");
+  await as(ids.length - 1);
+  await denied(() => rpc("username_login_email", ["Nova"]), "sessão de usuário não consulta o e-mail de terceiros");
+  await db.exec("reset role; set role service_role");
+  ok(await rpc("username_login_email", [" nOvA "]) === "new@example.test", "função de login resolve o nome original de uma conta antiga sem distinguir maiúsculas");
+  ok(await rpc("username_login_email", ["Pendente"]) === "pending@example.test", "conta pendente é entregue ao Auth para aplicar a verificação padrão");
+  ok(
+    await rpc("username_login_email", ["NovoNome"]) === internalEmail &&
+    await rpc("username_login_email", ["LoginNovo"]) === null, "troca de nome atualiza o login e preserva o mesmo identificador interno");
   console.log(
     `\n${checks} verificações SQL passaram em PostgreSQL WASM (PGlite). Realtime gerenciado exige teste separado.`,
   );

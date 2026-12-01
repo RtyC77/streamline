@@ -126,7 +126,7 @@ export function App() {
     return <AuthPage initialMessage={message} />;
   }
   const signOut = () => void logout();
-  if (!id) return <AccessState action={signOut} message={logoutError || "Confirme seu e-mail para continuar."} />;
+  if (!id) return <AccessState action={signOut} message={logoutError || "Este cadastro antigo está pendente. Peça à administração para liberar o acesso."} />;
   if ((profile && profile.id !== id) || profile === undefined)
     return <AccessState action={error ? signOut : undefined} busy={!error} message={logoutError || error || "Carregando perfil…"} />;
   if (profile?.status !== "active")

@@ -13,6 +13,7 @@ export function Player({
   poster,
   onReady,
   paused = false,
+  muted = false,
   allowMarks = false,
   mark,
   onMark,
@@ -25,12 +26,14 @@ export function Player({
   poster?:string;
   onReady?:()=>void;
   paused?: boolean;
+  muted?: boolean;
   allowMarks?: boolean;
   mark?: ScreenMark;
   onMark?: (point: ScreenPoint) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const still=useRef(onStill);still.current=onStill;
+  const isPaused = useRef(paused);isPaused.current = paused;
   const [blocked, setBlocked] = useState(false);
   const [hasFrame,setHasFrame]=useState(false);
   const [marking, setMarking] = useState(false);
@@ -73,7 +76,7 @@ export function Player({
     setHasFrame(false);
     video.srcObject = stream;
     const cancelFrame=firstVideoFrame(video,()=>{if(active){setHasFrame(true);ready.current?.();}});
-    const save=()=>{if(video.muted)return;const image=videoStill(video);if(image)still.current?.(image);};
+    const save=()=>{if(isPaused.current)return;const image=videoStill(video);if(image)still.current?.(image);};
     let frozen=false;
     const freezeNow=()=>{if(!frozen){save();frozen=true;}};
     if(freeze)freeze.current=freezeNow;
@@ -100,7 +103,7 @@ export function Player({
   }, [volume]);
   return (
     <>
-      <video ref={ref} autoPlay playsInline muted={paused} aria-label="Transmissão do jogo" />
+      <video ref={ref} autoPlay playsInline muted={paused || muted} aria-label="Transmissão do jogo" />
       {paused && <div className="pause-cover" role="status">Transmissão pausada</div>}
       {!paused && !hasFrame && <TransitionCover poster={poster}/>}
       {canMark && <button type="button" className="secondary mark-toggle" aria-pressed={marking}

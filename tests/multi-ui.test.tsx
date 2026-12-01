@@ -22,10 +22,12 @@ describe('Compartilhamento e seleção',()=>{
    expect(heavy).toContain('extremamente pesada');
   }
  });
- it('mostra três telas selecionáveis sem criar três players ao vivo',()=>{
+ it('oferece visualização lado a lado e mostra o limite ao criador',()=>{
   vi.stubGlobal('window',{isSecureContext:false});vi.stubGlobal('location',{origin:'https://example.com'});
   const html=renderToStaticMarkup(<RoomPage self="a" invite="abc" onLeave={()=>{}} initial={{room:{id:'room',name:'Sala',created_by:'a',channel_epoch:'epoch',expires_at:'2099-01-01',broadcaster_id:null,stream_session:null},members:['a','b','c'].map(user_id=>({user_id,client_id:user_id,nickname:`Pessoa ${user_id}`})),streams:['a','b','c'].map(broadcaster_id=>({broadcaster_id,session_id:broadcaster_id}))}}/>);
   expect(html.match(/class="stream-tile/g)).toHaveLength(3);expect(html).not.toContain('<video');expect(html).toContain('Prévia indisponível');
+  expect(html).toContain('Ver telas lado a lado');
+  expect(html).toContain('Alterar limite (5 pessoas)');
  });
  it('recusa imagem grande ou conteúdo de outro tipo no canal de prévias',()=>{
   expect(validStill('data:image/jpeg;base64,YQ==')).toBe(true);

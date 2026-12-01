@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand, Icon } from "../components/Icon";
 import {
-  closeStaffRoom, confirmUserEmail, staffAudit, staffRooms, staffUsers, updateUser,
+  closeStaffRoom, confirmUserEmail, deleteStaffUser, isInternalAccountEmail, staffAudit, staffRooms, staffUsers, updateUser,
   type AuditEntry, type Profile, type StaffRoom, type StaffUser,
 } from "../services/accounts";
 import { explain } from "../services/errors";
@@ -18,6 +18,7 @@ const actionNames: Record<string, string> = {
   bootstrap: "Inicializar SuperAdmin",
   close_room: "Finalizar sala",
   confirm_email: "Liberar acesso sem e-mail",
+  delete_user: "Remover conta",
 };
 const pageSize = 25;
 const refreshSeconds = 30;
@@ -199,19 +200,20 @@ export function AdminPage({ profile, logout }: { profile: Profile; logout: () =>
           {users.slice(0, pageSize).map((user) => {
             const editable = user.id !== profile.id && (superadmin || user.role !== "superadmin");
             const canBlock = superadmin || user.role === "user";
+            const hasEmail = !isInternalAccountEmail(user.email);
             return <li key={user.id}>
               <h2>{user.username}</h2>
-              <p>{user.email}</p>
+              {hasEmail && <p>{user.email}</p>}
               <dl>
                 <div><dt>Cargo</dt><dd>{roleNames[user.role]}</dd></div>
                 <div><dt>Status</dt><dd>{statusNames[user.status]}</dd></div>
-                <div><dt>Confirmação da conta</dt><dd>{user.email_confirmed_at ? "Confirmada" : "Pendente"}</dd></div>
+                <div><dt>Liberação do login</dt><dd>{user.email_confirmed_at ? "Liberado" : "Cadastro antigo pendente"}</dd></div>
                 <div><dt>Criação de salas</dt><dd>{user.can_create_rooms ? "Autorizada" : "Pendente"}</dd></div>
                 <div><dt>Cadastro</dt><dd>{date(user.created_at)}</dd></div>
                 <div><dt>Último login</dt><dd>{date(user.last_sign_in_at)}</dd></div>
               </dl>
               {editable && <div className="account-actions">
-                {user.role === "user" && user.status === "active" && !user.email_confirmed_at &&
+                {hasEmail && user.role === "user" && user.status === "active" && !user.email_confirmed_at &&
                   <button type="button" className="secondary" disabled={acting} onClick={() => {
                     if (window.confirm(`Confirmar manualmente o e-mail de ${user.username} (${user.email})? Faça isso apenas se verificou que o endereço pertence à pessoa. Ela poderá entrar com a senha do cadastro.`)) {
                       void run(() => confirmUserEmail(user), "E-mail confirmado. A pessoa já pode entrar com sua senha.", "O e-mail já estava confirmado.");
@@ -221,6 +223,12 @@ export function AdminPage({ profile, logout }: { profile: Profile; logout: () =>
                 {canBlock && (user.status === "blocked" ? actionButton(user, "unblock") : actionButton(user, "block", true))}
                 {superadmin && user.role === "user" && actionButton(user, "promote")}
                 {superadmin && user.role === "admin" && actionButton(user, "demote", true)}
+                {user.role === "user" && <button type="button" className="danger" disabled={acting}
+                  onClick={() => {
+                    if (window.confirm(`Remover permanentemente a conta de ${user.username}${hasEmail ? ` (${user.email})` : ""}? As salas criadas e as permissões dessa conta serão removidas. O nome de usuário ficará disponível para um novo cadastro.`)) {
+                      void run(() => deleteStaffUser(user), "Conta removida. O nome de usuário pode ser usado em um novo cadastro.");
+                    }
+                  }}>{actionNames.delete_user}</button>}
               </div>}
             </li>;
           })}

@@ -4,6 +4,46 @@ import { Icon } from "./Icon";
 
 const releases = [
   {
+    version: "0.4.1",
+    date: "2026-12-01",
+    label: "1º de dezembro de 2026",
+    sections: [
+      {
+        title: "Login de contas antigas",
+        changes: [
+          "Quem se cadastrou com e-mail também pode entrar com o nome de usuário do perfil e a senha que já usa. O e-mail cadastrado continua disponível para login e recuperação de senha.",
+          "A migration 015 restringe a consulta da identidade de login à função register-account. A função valida a senha no Supabase Auth e entrega a sessão ao StreamLite.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.4.0",
+    date: "2026-12-01",
+    label: "1º de dezembro de 2026",
+    sections: [
+      {
+        title: "Cadastro e acesso",
+        changes: [
+          "Novas contas usam um nome de usuário único e uma senha. O login e a recuperação por e-mail continuam disponíveis para cadastros antigos. A criação de salas continua sujeita à autorização de um administrador.",
+          "O cadastro usa a Edge Function register-account com Turnstile. A migration 014 habilita a consulta do nome de usuário sem expor e-mails dos cadastros antigos. O painel administrativo mostra novas contas pelo nome de usuário.",
+        ],
+      },
+      {
+        title: "Telas compartilhadas",
+        changes: [
+          "Quando outros participantes compartilham duas ou três telas, o botão Ver telas lado a lado abre todas ao vivo. Escolha qual transmissão ouvir e volte à visualização de uma tela quando quiser.",
+        ],
+      },
+      {
+        title: "Capacidade da sala",
+        changes: [
+          "O criador pode alterar o limite de 2 a 8 pessoas no cabeçalho da sala. O servidor aplica o novo limite às próximas entradas e impede reduções que deixariam a sala acima da capacidade.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.4",
     date: "2026-11-16",
     label: "16 de novembro de 2026",
@@ -85,12 +125,18 @@ const releases = [
     label: "12 de novembro de 2026",
     sections: [
       {
+        title: "Endereço do site",
+        changes: [
+          "Novo endereço do StreamLite após a publicação no Cloudflare Pages: https://streamlite-cfw.pages.dev/.",
+        ],
+      },
+      {
         title: "Salas e convites",
         changes: [
           "Página inicial com criação e entrada em abas separadas. Links de convite abrem na aba de entrada após o login.",
           "Catálogo de salas públicas e privadas, com senha para salas privadas. O catálogo carrega mesmo antes de entrar em uma sala.",
-          "Entrada por link, código de convite ou ID da sala com uma conta ativa e e-mail confirmado.",
-          "Criação de salas para contas autorizadas pela administração.",
+          "Contas ativas podem entrar por link, código de convite ou ID da sala.",
+          "Novas contas podem participar de salas. A criação de salas exige autorização concedida por um administrador.",
           "Botão de copiar convite simplificado, identificação do criador da sala e botão de saída em destaque.",
           "Fechamento de salas vazias após 10 segundos, com cancelamento da contagem se alguém voltar. A ativação em produção depende da atualização do Supabase.",
         ],
@@ -108,12 +154,11 @@ const releases = [
       {
         title: "Conta e administração",
         changes: [
-          "Cadastro com confirmação de e-mail, recuperação de senha e opção de permanecer conectado.",
-          "Avisos de acesso distinguem o limite de envio de e-mails do excesso de tentativas e orientam quando usar um link já recebido.",
-          "Os links de confirmação de e-mail e recuperação de senha podem voltar ao endereço público do StreamLite, inclusive quando solicitados em um ambiente de testes.",
+          "Acesso com e-mail e senha logo após o cadastro, sem precisar abrir um link de confirmação.",
+          "Recuperação de senha por e-mail e opção de permanecer conectado. O link de recuperação pode apontar para o endereço público do StreamLite.",
           "Painel administrativo com pesquisa de usuários, gestão de permissões e histórico de alterações.",
-          "Administradores podem confirmar manualmente o e-mail de contas ativas pendentes para liberar o login com senha. A confirmação fica no histórico.",
-          "O cadastro pode aparecer no painel mesmo quando o e-mail de confirmação falha. O painel mostra a confirmação da conta separada da permissão para criar salas.",
+          "Administradores podem liberar o login com senha de cadastros antigos pendentes. A ação fica no histórico.",
+          "Administradores podem remover contas de usuários comuns pelo painel e liberar o e-mail para um novo cadastro. A remoção fica no histórico.",
           "Rolagem nas abas de Usuários, Histórico e Salas ativas, com botões mais fáceis de usar em telas pequenas.",
         ],
       },

@@ -5,8 +5,7 @@ import { Peers } from "../media/peers";
 import { Cameras } from "../media/cameras";
 import type { CameraView, MediaState, PeerMetric, ScreenPoint, Snapshot, StreamControls } from "../types";
 import {activeStreams} from '../types';
-import { claimStream, leaveRoom, pulse, releaseStream, tabId } from "./rooms";
-import { kickMember } from "./rooms";
+import { claimStream, kickMember, leaveRoom, pulse, releaseStream, setRoomCapacity, tabId } from "./rooms";
 import { Signaling } from "./signaling";
 import { iceConfiguration } from "./supabase";
 import { cadence, sameSnapshot } from "./performance";
@@ -397,12 +396,15 @@ export class RoomSession {
   setAllowMarks(allowMarks: boolean) {
     if (this.peers?.setAllowMarks(allowMarks)) this.updateStreamControls({ allowMarks });
   }
-  markScreen(point: ScreenPoint) {
-    if (this.connected && !this.closed) this.peers?.markScreen(point);
+  markScreen(point: ScreenPoint, session?: string) {
+    if (this.connected && !this.closed) this.peers?.markScreen(point, session);
   }
   watch(session:string){
     if(this.closed||!this.connected)return false;
     return this.peers?.requestSelect(session)??false;
+  }
+  setViewingGrid(enabled: boolean) {
+    if (!this.closed && this.connected) this.peers?.setGrid(enabled);
   }
   setViewerEconomy(enabled: boolean) {
     this.viewerEconomy = enabled;
@@ -416,6 +418,13 @@ export class RoomSession {
     await this.enqueue(async () => {
       if (this.closed) return;
       const state = await kickMember(this.state.room.id, user);
+      await this.apply(state);
+    });
+  }
+  async changeCapacity(capacity: number) {
+    await this.enqueue(async () => {
+      if (this.closed) throw new Error("A sessão da sala foi encerrada.");
+      const state = await setRoomCapacity(this.state.room.id, capacity);
       await this.apply(state);
     });
   }

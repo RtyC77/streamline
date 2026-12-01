@@ -70,6 +70,8 @@ export interface PeerMetric {
   limitation?: string;
 }
 export interface MediaState {
+  grid?: boolean;
+  remoteScreens?: Record<string, RemoteScreen>;
   suggestEconomy?: boolean;
   suggestLowerQuality?: boolean;
   paused?: boolean;
@@ -85,5 +87,10 @@ export interface MediaState {
   audio: string;
   connections: number;
   status: string;
+}
+export interface RemoteScreen {
+  stream: MediaStream | null;
+  error?: string;
+  mark?: ScreenMark;
 }
 export interface SwitchTiming { requestedMs: number; offerMs?: number; connectedMs?: number; firstFrameMs?: number }

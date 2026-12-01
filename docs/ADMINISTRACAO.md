@@ -1,8 +1,8 @@
 # Contas, permissões e administração
 
-O Supabase Auth gerencia e-mail, senha, confirmação, recuperação e sessão. O UUID de `auth.users` identifica o perfil, o criador da sala e seus participantes. As senhas de conta ficam no Supabase Auth. Os nomes de usuário têm de 2 a 24 caracteres e são únicos sem distinção de maiúsculas. Contas novas começam ativas, com cargo `user` e sem permissão de criação.
+O Supabase Auth gerencia senhas e sessões. O UUID de `auth.users` identifica o perfil, o criador da sala e seus participantes. Os nomes de usuário têm de 2 a 24 caracteres e são únicos sem distinção de maiúsculas. Contas novas começam ativas, com cargo `user` e sem permissão de criação.
 
-| Operação | Usuário ativo e verificado | Admin | SuperAdmin |
+| Operação | Usuário ativo | Admin | SuperAdmin |
 | --- | --- | --- | --- |
 | Entrar em salas conforme o modo de acesso | Sim | Sim | Sim |
 | Criar salas com permissão concedida | Sim | Sim | Sim |
@@ -23,21 +23,23 @@ O Supabase Auth gerencia e-mail, senha, confirmação, recuperação e sessão. 
 
 ## Implantação
 
-Em **Administração → Usuários**, Admins e SuperAdmins podem usar **Liberar acesso sem e-mail** em contas comuns ativas com confirmação pendente. Verifique por outro meio que o endereço pertence à pessoa. Depois da liberação, ela pode entrar com o mesmo e-mail e senha usados no cadastro. A ação fica no histórico e é independente da permissão para criar salas.
+Contas novas e antigas entram com o nome de usuário do perfil e a senha cadastrada. Contas antigas também podem entrar e recuperar a senha por e-mail. A Edge Function consulta o identificador com acesso de serviço, envia a senha e o token do Turnstile ao Supabase Auth pela API pública e devolve os tokens da sessão após a autenticação. O cadastro gera um endereço interno no domínio reservado `.invalid` para contas sem e-mail. A troca de nome no perfil atualiza o nome usado no login.
 
-Para manter o cadastro disponível quando o envio de e-mail falha:
+Em **Administração → Usuários**, use **Autorizar criação de salas** para conceder essa permissão. Para cadastros antigos pendentes, Admins e SuperAdmins podem usar **Liberar acesso sem e-mail** em contas comuns ativas após verificar por outro meio que o endereço pertence à pessoa. As ações ficam no histórico.
 
-1. Mantenha **Confirm Email** ativo no Supabase. Configure Turnstile para o endereço público e adicione `VITE_TURNSTILE_SITE_KEY` ao build do frontend.
-2. Configure os segredos da Edge Function `REGISTRATION_TURNSTILE_SECRET` (segredo do widget Turnstile) e `REGISTRATION_ORIGINS` (origens exatas separadas por vírgulas, como `https://streamline-cfw.pages.dev`). A função usa as variáveis de servidor `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do ambiente Supabase.
-3. Publique a função com `supabase functions deploy register-account`. Depois defina `VITE_REGISTRATION_FUNCTION=true` no Cloudflare Pages e publique o frontend.
-4. Em um projeto de testes, faça um cadastro com o envio disponível e outro com o envio indisponível. Confira se os dois aparecem no painel. No segundo caso, libere a conta pelo painel e teste o login com a senha cadastrada.
+Use **Remover conta** para excluir permanentemente uma conta comum, incluindo seu perfil, permissões e salas criadas. A remoção fica no histórico e libera o nome de usuário.
 
-Se o SMTP falhar, a função preserva a conta pendente. Cadastros que falharam antes da criação da conta precisam ser refeitos com o e-mail que a pessoa pretende usar.
+Para publicar o cadastro e o login por nome de usuário
+
+1. Configure Turnstile para o endereço público, habilite sua validação em Supabase Auth e adicione `VITE_TURNSTILE_SITE_KEY` ao build do frontend.
+2. Configure os segredos da Edge Function `REGISTRATION_TURNSTILE_SECRET` (segredo do widget Turnstile) e `REGISTRATION_ORIGINS` (origens exatas separadas por vírgulas, como `https://streamlite-cfw.pages.dev`). A função usa `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_ANON_KEY` do ambiente Supabase.
+3. Aplique as migrations pendentes até `202612010015_legacy_username_login.sql`. Publique a função com `supabase functions deploy register-account` e, em seguida, publique o frontend com a chave pública do Turnstile. Desative o cadastro direto no Supabase Auth para centralizar os novos cadastros na função.
+4. Em um projeto de testes, confira o login pelo nome para uma conta antiga e uma nova, a recusa de nomes duplicados e se a nova conta aparece com a criação de salas pendente.
 
 1. Confira as migrations já aplicadas e faça a validação inicial em um projeto de testes. A migração de contas restringe o acesso no momento em que é aplicada. Coordene a publicação do frontend e o corte para evitar que clientes antigos tentem ingressar com sessões anônimas.
-2. No Supabase hospedado, habilite cadastro por e-mail e **Confirm Email**, configure senha mínima de oito caracteres e desabilite novos logins anônimos. Em **Authentication → URL Configuration**, configure **Site URL** com a URL HTTPS do frontend e autorize as URLs exatas da raiz (`/`) e da recuperação (`/recuperar`) em **Redirect URLs**. Mantenha os templates de confirmação e recuperação com o link padrão `{{ .ConfirmationURL }}`. Configure SMTP e valide a entrega antes de liberar novos cadastros. Se um link abrir `localhost:3000`, confira essas configurações e teste com um e-mail novo, pois links antigos podem carregar o destino anterior. [Redirecionamentos no Supabase Auth](https://supabase.com/docs/guides/auth/redirect-urls)
+2. No Supabase hospedado, configure senha mínima de oito caracteres e desabilite novos logins anônimos. Em projetos novos, inicialize Rod antes de abrir o cadastro ao público. Em **Authentication → URL Configuration**, configure **Site URL** com a URL HTTPS do frontend e autorize a URL exata de `/recuperar` em **Redirect URLs**. Configure SMTP para a recuperação de senha das contas antigas e mantenha o link padrão `{{ .ConfirmationURL }}` no template. [Configuração do Supabase Auth](https://supabase.com/docs/guides/auth/general-configuration)
 3. Em **Realtime Settings**, desabilite **Allow public access**. Se usar Turnstile, configure o segredo no Supabase Auth e a chave pública no build do frontend. Mantenha a Edge Function de TURN se o projeto usa TURN. [Autorização de Realtime](https://supabase.com/docs/guides/realtime/authorization)
-4. Aplique as migrations pendentes em ordem, até `202611120012_staff_confirm_email.sql`. Use `supabase db push` em um projeto vinculado cuja tabela de histórico reflita as migrations aplicadas. Se a instalação foi feita pelo SQL Editor sem registro de histórico, confira primeiro o banco e aplique apenas os arquivos pendentes. Mantenha os agendamentos de `supabase/maintenance.sql`.
+4. Aplique as migrations pendentes em ordem, até `202612010015_legacy_username_login.sql`. Use `supabase db push` em um projeto vinculado cuja tabela de histórico reflita as migrations aplicadas. Se a instalação foi feita pelo SQL Editor sem registro de histórico, confira primeiro o banco e aplique apenas os arquivos pendentes. Mantenha os agendamentos de `supabase/maintenance.sql`.
 5. Inicialize Rod com o procedimento abaixo. Publique a raiz atual no repositório e na branch associados ao Cloudflare Pages. Use Node 24, `npm run build` e diretório de saída `dist`. A regra de fallback em `public/_redirects` precisa servir `/admin` e `/recuperar` diretamente.
 6. Valide o login de Rod e as operações do painel pela URL publicada. Depois execute `supabase/retire-temporary-admin.sql` como `postgres` no SQL Editor. O script exige o perfil definitivo ativo com último login registrado e remove o gate antigo e os privilégios das RPCs legadas. Exclua a Edge Function hospedada `admin-panel` e remova seus segredos `ADMIN_LOGIN`, `ADMIN_PASSWORD_HASH` e `ADMIN_SESSION_SECRET`. Preserve `ALLOWED_ORIGINS` se o TURN o utiliza. Se existir um arquivo local de segredos do painel antigo, remova-o do armazenamento operacional após a transição.
 
@@ -76,7 +78,7 @@ O teste SQL cobre migrations, RLS, privilégios de RPC, perfil no cadastro, veri
 
 Em um projeto Supabase de testes com migrations aplicadas e CAPTCHA desativado, configure `STREAMLITE_TEST_SUPABASE_URL`, `STREAMLITE_TEST_PUBLISHABLE_KEY` e os pares `STREAMLITE_TEST_<CONTA>_EMAIL` e `STREAMLITE_TEST_<CONTA>_PASSWORD`, com `<CONTA>` igual a `HOST`, `GUEST` e `OUTSIDER`. Use três contas confirmadas e ativas. Conceda criação apenas à conta `HOST`. Execute `npm run test:integration` para validar login, RPCs, presença e sinalização privada com o Supabase real.
 
-No frontend publicado, valide cadastro por e-mail, confirmação, recuperação em outro navegador, login persistente e por aba, logout, entrada por link, criação após concessão, revogação e bloqueio durante uma sessão. Em dois dispositivos, teste captura de tela com áudio e confirme que a sessão de um participante bloqueado é encerrada. Faça a mesma validação com TURN se estiver configurado.
+No frontend publicado, valide cadastro com acesso imediato, recuperação em outro navegador, login persistente e por aba, logout, entrada por link com uma conta recém-criada, criação após concessão, revogação e bloqueio durante uma sessão. Em dois dispositivos, teste captura de tela com áudio e confirme que a sessão de um participante bloqueado é encerrada. Faça a mesma validação com TURN se estiver configurado.
 
 ## Limites operacionais
 

@@ -16,6 +16,7 @@ import { explain } from "../services/errors";
 import { RoomSession } from "../services/session";
 import type { CameraView, MediaState, PeerMetric, Snapshot, StreamControls } from "../types";
 import { ReleaseInfo } from "../components/ReleaseInfo";
+import { RoomCapacity } from "../components/RoomCapacity";
 const initialMedia: MediaState = {
   sharing: false,
   remote: null,
@@ -50,6 +51,7 @@ export function RoomPage({
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const streams=activeStreams(snapshot);
+  const remoteStreams = streams.filter(stream => stream.broadcaster_id !== self);
   const [posters,setPosters]=useState<Record<string,string>>({});
   const [shareOptions,setShareOptions]=useState(false);
   const [broadcastMenuOpen, setBroadcastMenuOpen] = useState(false);
@@ -61,6 +63,15 @@ export function RoomPage({
   const streamKey=streams.map(s=>s.session_id).sort().join(',');
   useEffect(()=>{setPosters(previous=>{const next=Object.fromEntries(Object.entries(previous).filter(([id])=>streamKey.split(',').includes(id)));return Object.keys(next).length===Object.keys(previous).length?previous:next;});},[streamKey]);
   const capacity = snapshot.room.max_members ?? 5;
+  const [capacityDraft, setCapacityDraft] = useState<number | null>(null);
+  const [capacityBusy, setCapacityBusy] = useState(false);
+  const [capacityError, setCapacityError] = useState("");
+  const capacityDialog = useRef<HTMLDialogElement>(null);
+  const editingCapacity = capacityDraft !== null;
+  useEffect(() => {
+    if (editingCapacity && capacityDialog.current && !capacityDialog.current.open)
+      capacityDialog.current.showModal();
+  }, [editingCapacity]);
   const [media, setMedia] = useState(initialMedia);
   const [streamControls, setStreamControls] = useState<Record<string, StreamControls>>({});
   const [captureTest, setCaptureTest] = useState<PendingCapture | null>(null);
@@ -240,6 +251,9 @@ export function RoomPage({
   };
   const selectedControls = controlsFor(selected);
   const selectedPaused = selectedControls?.paused === true;
+  const hasVideo = media.grid
+    ? Object.values(media.remoteScreens ?? {}).some(screen => !!screen.stream)
+    : !!media.remote;
   const host = snapshot.members.find(
     (m) => m.user_id === selected?.broadcaster_id,
   );
@@ -322,6 +336,20 @@ export function RoomPage({
   const useEconomy = (enabled: boolean) => {
     setViewerEconomy(enabled);
     session.current?.setViewerEconomy(enabled);
+  };
+  const saveCapacity = async () => {
+    const controller = session.current;
+    if (!controller || capacityDraft === null || capacityBusy) return;
+    setCapacityError("");
+    setCapacityBusy(true);
+    try {
+      await controller.changeCapacity(capacityDraft);
+      if (session.current === controller) setCapacityDraft(null);
+    } catch (cause) {
+      if (session.current === controller) setCapacityError(explain(cause));
+    } finally {
+      setCapacityBusy(false);
+    }
   };
   const copy = async () => {
     try {
@@ -441,6 +469,13 @@ export function RoomPage({
             onClick={() => setSidebarOpen(!sidebarOpen)}>
             Detalhes da sala
           </button>
+          {snapshot.room.created_by === self && <button type="button" className="secondary room-capacity-button"
+            disabled={!ready || connection !== "Conectado"} onClick={() => {
+              setCapacityError("");
+              setCapacityDraft(capacity);
+            }}>
+            Alterar limite ({capacity} pessoas)
+          </button>}
           {(accountActions || onLogout) && <div className="account-actions">
             {accountActions}
             {onLogout && <button type="button" className="account-control account-control--exit" onClick={() => {
@@ -457,12 +492,19 @@ export function RoomPage({
           <div>
             <span className={`stream-indicator ${host ? "live" : ""}`} />
             <strong>
-              {host
+              {media.grid ? "Telas ao vivo" : host
                 ? selectedPaused ? `${host.nickname} pausou a transmissão` : `${host.nickname} está transmitindo`
                 : "Tudo pronto para o próximo jogo"}
             </strong>
-            {host && !selectedPaused && <span className="live-tag">AO VIVO</span>}
+            {host && !selectedPaused && !media.grid && <span className="live-tag">AO VIVO</span>}
           </div>
+          {(remoteStreams.length > 1 || media.grid) && <button type="button" className="secondary"
+            disabled={connection !== "Conectado"} onClick={() => {
+              session.current?.setViewingGrid(!media.grid);
+              setExpanded(true);
+            }}>
+            {media.grid ? "Ver uma tela" : "Ver telas lado a lado"}
+          </button>}
           <button
             className={`icon-button ${diagnostics ? "active" : ""}`}
             onClick={() => setDiagnostics(!diagnostics)}
@@ -472,14 +514,44 @@ export function RoomPage({
             <Icon name="chart" />
           </button>
         </div>
-        {expanded && streams.length > 0 && <button className="secondary back-to-grid" onClick={() => setExpanded(false)}>Voltar</button>}
-        {streams.length>0&&!expanded&&<div className="stream-picker" aria-label="Telas compartilhadas" aria-busy={media.switching===true}>
+        {!media.grid && expanded && streams.length > 0 && <button className="secondary back-to-grid" onClick={() => setExpanded(false)}>Voltar</button>}
+        {!media.grid&&streams.length>0&&!expanded&&<div className="stream-picker" aria-label="Telas compartilhadas" aria-busy={media.switching===true}>
           {streams.map(stream=>{const member=snapshot.members.find(m=>m.user_id===stream.broadcaster_id);const current=stream.session_id===media.selected;const paused=controlsFor(stream)?.paused;return <button key={stream.session_id} className={`stream-tile ${current?'selected':''}`} aria-pressed={current} disabled={media.switching} onClick={()=>{if(!current||media.connectionIssue){freeze.current?.();session.current?.watch(stream.session_id);}setExpanded(true);}}>
             <div className="stream-still">{!paused&&posters[stream.session_id]?<img src={posters[stream.session_id]} alt="Quadro congelado da transmissão"/>:<Icon name="screen" size={28}/>}<span>{paused?'Pausada':current?'Selecionada':posters[stream.session_id]?'Congelada':'Prévia indisponível'}</span></div>
             <strong>{member?.nickname??'Participante'}{stream.broadcaster_id===self?' · você':''}</strong>
           </button>;})}
         </div>}
-        <div className={`stage ${streams.length > 0 && !expanded ? 'stage-background' : ''}`} ref={stage}>
+        {media.grid ? <div className="live-stream-grid" aria-label="Telas ao vivo" ref={stage}>
+          {remoteStreams.length === 0 && <p className="muted">Aguardando transmissões de outros participantes.</p>}
+          {remoteStreams.map(stream => {
+            const id = stream.session_id;
+            const screen = media.remoteScreens?.[id];
+            const live = screen?.stream;
+            const controls = controlsFor(stream);
+            const audible = id === media.selected;
+            const name = snapshot.members.find(member => member.user_id === stream.broadcaster_id)?.nickname ?? "Participante";
+            return <section className="live-stream-tile" key={id} aria-label={`Transmissão de ${name}`}>
+              <div className="stage">
+                {live ? <Player stream={live} volume={volume} muted={!audible} onError={setError}
+                  paused={controls?.paused} allowMarks={controls?.allowMarks} mark={screen.mark}
+                  onMark={point => session.current?.markScreen(point, id)} poster={posters[id]}
+                  onReady={() => session.current?.firstFrame(id, live)}
+                  onStill={image => session.current?.rememberPreview(id, image)} />
+                  : controls?.paused ? <div className="pause-cover" role="status">Transmissão pausada</div>
+                  : <TransitionCover poster={posters[id]} failed={!!screen?.error} />}
+              </div>
+              <div className="live-stream-caption">
+                <strong>{name}</strong>
+                {screen?.error ? <button type="button" className="secondary" title={screen.error}
+                  onClick={() => session.current?.watch(id)}>Tentar novamente</button>
+                  : <button type="button" className="secondary" aria-pressed={audible}
+                    aria-label={`Ouvir ${name}`} disabled={audible} onClick={() => session.current?.watch(id)}>
+                    {audible ? "Áudio selecionado" : "Ouvir"}
+                  </button>}
+              </div>
+            </section>;
+          })}
+        </div> : <div className={`stage ${streams.length > 0 && !expanded ? 'stage-background' : ''}`} ref={stage}>
           {media.remote ? (
             <Player key={media.selected} stream={media.remote} volume={volume} onError={setError}
               paused={selectedPaused} allowMarks={selectedControls?.allowMarks} mark={media.mark}
@@ -536,7 +608,7 @@ export function RoomPage({
           )}
           {!media.remote && selectedPaused && <div className="pause-cover" role="status">Transmissão pausada</div>}
           {!media.remote&&!selectedPaused&&selected&&selected.broadcaster_id!==self&&<TransitionCover poster={posters[selected.session_id]} failed={!media.switching&&!!media.connectionIssue}/>}
-        </div>
+        </div>}
         <div className="control-bar">
           <div className="main-actions">
             {media.sharing ? (
@@ -647,7 +719,7 @@ export function RoomPage({
           <div className="secondary-actions">
             <button
               className="icon-button"
-              disabled={!media.remote}
+              disabled={!hasVideo}
               onClick={() => {
                 void stage.current
                   ?.requestFullscreen()
@@ -728,12 +800,29 @@ export function RoomPage({
               Mais jogo, menos consumo.
               <span>
                 {" "}
-                Uma tela ao vivo por vez. As demais usam apenas imagens congeladas.
+                {media.grid ? "Escolha qual transmissão ouvir." : "Veja uma transmissão ou abra as telas lado a lado."}
               </span>
             </p>
           </div>
         </div>
       </main>
+      {capacityDraft !== null && <dialog ref={capacityDialog} className="room-entry-dialog"
+        aria-labelledby="edit-capacity-title" onCancel={event => {
+          event.preventDefault();
+          if (!capacityBusy) setCapacityDraft(null);
+        }}>
+        <h2 id="edit-capacity-title">Alterar limite de pessoas</h2>
+        <form onSubmit={event => { event.preventDefault(); void saveCapacity(); }}>
+          <RoomCapacity value={capacityDraft} onChange={setCapacityDraft} disabled={capacityBusy} />
+          {capacityError && <p className="error" role="alert">{capacityError}</p>}
+          <div className="room-entry-actions">
+            <button type="button" className="secondary" disabled={capacityBusy} onClick={() => setCapacityDraft(null)}>Cancelar</button>
+            <button type="submit" className="primary" disabled={capacityBusy || capacityDraft === capacity}>
+              {capacityBusy ? "Salvando…" : "Salvar limite"}
+            </button>
+          </div>
+        </form>
+      </dialog>}
       {shareOptions&&<ShareOptions initial={profile} onClose={()=>setShareOptions(false)} onShare={(requested, test)=>void share(requested, test)} onQuality={media.sharing ? requested=>void changeQuality(requested) : undefined}/>}
       {captureTest && <CaptureTest capture={captureTest.capture} replacing={captureTest.replacing}
         onCancel={cancelCaptureTest} onConfirm={confirmCaptureTest} />}

@@ -4,7 +4,7 @@
 
 No SQL Editor do Supabase, execute `supabase/migrations/202611060007_room_capacity.sql` uma vez, depois das migrations anteriores, inclusive a `006`. Não é necessário mudar variáveis do Cloudflare nem publicar uma Edge Function para esta alteração.
 
-Atualize o site e mova o slider **Limite de pessoas** antes de clicar em **Criar sala**. O padrão é 2; o número inclui o criador. O limite fica salvo no banco e é conferido em cada entrada, com bloqueio da linha da sala para serializar admissões concorrentes. Quem entra por convite usa o limite definido pelo criador. Salas existentes e clientes antigos continuam com 5 vagas. O limite fica fixo durante a vida da sala.
+Escolha **Limite de pessoas** antes de clicar em **Criar sala**. O padrão é 2 e o número inclui o criador. Após aplicar `202612010014_username_login_and_room_capacity.sql` e publicar o frontend, quem criou a sala pode clicar em **Alterar limite** no cabeçalho da sala aberta. A edição e a admissão usam o mesmo bloqueio da linha da sala. O limite salvo vale também para convites, e o servidor recusa um limite inferior à ocupação atual.
 
 ## Indicador de recursos
 

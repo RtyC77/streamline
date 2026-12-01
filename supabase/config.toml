@@ -8,8 +8,8 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
 [auth.email]
-enable_signup = true
-enable_confirmations = true
+enable_signup = false
+enable_confirmations = false
 
 [functions.turn-credentials]
 # The handler validates the user JWT with Auth and checks room membership via RLS.
@@ -17,5 +17,5 @@ enable_confirmations = true
 verify_jwt = false
 
 [functions.register-account]
-# Public signup; the handler verifies Turnstile before using the Auth Admin API.
+# Public entry point for registration and username sign-in. Supabase Auth verifies the sign-in password.
 verify_jwt = false

@@ -99,6 +99,12 @@ export const kickMember = (room: string, user: string) =>
     p_client: tabId(),
     p_user: user,
   });
+export const setRoomCapacity = (room: string, capacity: number) =>
+  rpc<Snapshot>("set_room_capacity", {
+    p_room: room,
+    p_client: tabId(),
+    p_max_members: capacity,
+  });
 export const releaseStream = (room: string, session: string) =>
   rpc<null>("release_stream", {
     p_room: room,

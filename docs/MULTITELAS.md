@@ -1,4 +1,4 @@
-# Até três telas, uma recebida ao vivo
+# Até três telas ao vivo
 
 ## Ativar no Supabase
 
@@ -10,9 +10,9 @@ Não há novas variáveis de ambiente, chaves, Edge Functions ou serviços. O fr
 
 - Clique em **Compartilhar jogo**, selecione 480p ou 720p e 24 ou 30 FPS e, depois, clique em **Escolher janela e compartilhar**. A captura é solicitada nesse segundo clique para respeitar o gesto obrigatório do navegador.
 - Cada usuário pode compartilhar uma janela; a sala admite até três transmissores. O banco bloqueia a linha da sala ao conceder uma transmissão, impedindo que solicitações concorrentes ultrapassem três.
-- Clique na miniatura da pessoa para assistir. Apenas a tela selecionada tem vídeo e áudio recebidos continuamente. Compartilhar sua janela não impede assistir a outra pessoa.
+- Clique na miniatura para assistir a uma única tela. Quando dois ou três outros participantes compartilham, **Ver telas lado a lado** abre todas ao vivo. Use **Ouvir** para escolher o áudio da grade. **Ver uma tela** mantém a transmissão escolhida e fecha os receptores extras. Quem está compartilhando também pode assistir às telas dos outros participantes.
 - Ao trocar de tela, o player salva uma imagem do último quadro disponível e fecha o receptor anterior. O transmissor recebe `unwatch` para fechar o envio correspondente. A sessão UUID e o identificador da conexão impedem uma mensagem antiga de fechar um receptor novo.
-- As outras miniaturas ficam borradas e estáticas. Quando nunca assistidas, recebem o primeiro quadro disponível capturado pelo transmissor no início daquela sessão. As imagens não são atualizadas periodicamente.
+- Na visualização de uma tela, as outras miniaturas ficam borradas e estáticas. Quando nunca assistidas, recebem o primeiro quadro disponível no início daquela sessão. As imagens não são atualizadas periodicamente.
 
 ## Prévias e limites
 
@@ -47,15 +47,15 @@ Três transmissores geram mais estado/sinalização do que um. Não foi medida r
 
 Execute `npm test`, `npm run test:db` e `npm run build`. A suíte SQL primeiro valida as migrations anteriores e, em seguida, aplica a 008 e verifica upgrade de uma transmissão ativa, três concessões, bloqueio de uma quarta, revogação, expiração, RLS, saída e encerramento administrativo. PGlite substitui somente os contratos de Auth/Realtime para essa verificação SQL; não comprova o transporte Realtime hospedado.
 
-Para exercitar RTCPeerConnection e RTCDataChannel nativos, execute `npm run dev` e abra `http://127.0.0.1:5173/tests/browser/multi-webrtc.html`. O teste cria quatro identidades locais e três fontes de vídeo sintético exclusivamente no harness de teste. Verifica primeiros quadros, transferência das duas prévias, troca entre as três telas, recepção de uma tela por vez, compartilhamento e recepção simultâneos, lotes ICE e fechamento de conexões. Os arquivos em `tests/browser/` não entram no build publicado. O teste UI de opções fica em `/tests/browser/share-options.html`.
+Para exercitar RTCPeerConnection e RTCDataChannel nativos, execute `npm run dev` e abra `http://127.0.0.1:5173/tests/browser/multi-webrtc.html`. O teste cria quatro identidades locais e três fontes de vídeo sintético. Verifica primeiros quadros, transferência de prévias, troca entre telas, recepção de três vídeos ao vivo, retorno a uma tela, lotes ICE e fechamento de conexões. Os arquivos em `tests/browser/` ficam restritos ao ambiente de teste. O teste de interface para opções de transmissão fica em `/tests/browser/share-options.html`.
 
-Nesta revisão: 79 testes Vitest e 126 verificações SQL passaram; build aprovado. No navegador, 13 verificações com WebRTC/DataChannel nativos passaram, com zero avisos; a seleção de 480p24 também foi conferida visualmente. Isso usa o mesmo navegador/máquina e fontes sintéticas, sem Supabase gerenciado, áudio audível, jogo real ou rede entre PCs. Não declara validados NAT, TURN ou desempenho durante jogos.
+Na versão 0.4.0, o teste com WebRTC nativo passou no Chrome com três fontes sintéticas e zero avisos. A validação entre computadores, com áudio e redes distintas, depende do teste manual abaixo.
 
 ## Checklist manual pendente
 
 1. Em sala com pelo menos quatro pessoas, inicie três jogos em três computadores e confirme que a quarta transmissão é recusada. Teste também dois pedidos concorrentes na última vaga.
-2. No quarto PC, alterne entre as telas; confirme o som somente da tela selecionada e que as outras miniaturas permanecem congeladas/borradas. Antes de assistir a uma tela, confira sua prévia inicial.
-3. Confirme no diagnóstico/devtools que existe um único receptor contínuo por pessoa e que as conexões temporárias de prévia desaparecem. Depois, teste duas pessoas transmitindo e assistindo uma à outra.
+2. No quarto PC, alterne entre as telas e confira as prévias congeladas. Abra **Ver telas lado a lado**, confirme que as três imagens se movem e use **Ouvir** para trocar o som entre elas.
+3. Confirme no diagnóstico que há um receptor de mídia por tela ao vivo e que os receptores extras fecham ao voltar para uma tela. Depois, teste duas pessoas transmitindo e assistindo uma à outra.
 4. Teste os quatro perfis e registre resolução/FPS/bitrate reais, imagem em movimento e áudio quando oferecido pelo navegador. Negue permissão e encerre a captura pelo navegador; nenhuma vaga deve ficar ocupada indevidamente.
 5. Teste saída, expulsão, finalização pelo administrador, encerramento abrupto e reconexão. Compare Usage/Realtime com a mesma ocupação/duração. Meça CPU/GPU/RAM pelo sistema e upload real; não use estimativas da interface como medições.
 6. Repita em redes diferentes, incluindo uma rota que exija TURN. Teste uma conexão fraca com 480p24 e observe adaptação, perdas e RTT.

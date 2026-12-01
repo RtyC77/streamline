@@ -141,6 +141,39 @@ beforeEach(() => {
 });
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 describe("Negociação por espectador", () => {
+  it("mantém telas simultâneas independentes e fecha só as extras ao sair da grade", async () => {
+    vi.useFakeTimers();
+    const {manager, messages, states} = setup(viewer, vc);
+    const other = crypto.randomUUID(), otherClient = crypto.randomUUID(), otherSession = crypto.randomUUID();
+    const third = crypto.randomUUID(), thirdClient = crypto.randomUUID(), thirdSession = crypto.randomUUID();
+    manager.setSnapshot({ ...snapshot,
+      members: [...snapshot.members, {user_id: other,client_id: otherClient,nickname: "Outra"}, {user_id: third,client_id: thirdClient,nickname: "Terceira"}],
+      streams: [{broadcaster_id: host,session_id: sid}, {broadcaster_id: other,session_id: otherSession}, {broadcaster_id: third,session_id: thirdSession}],
+    });
+    await manager.maintain();
+    const primary = FakePC.all[0];
+    primary.ontrack?.({track: new FakeTrack()});
+    manager.firstFrame(sid, states.at(-1)!.remote!);
+    manager.setGrid(true);
+    const secondary = FakePC.all[2], failing = FakePC.all[3];
+    secondary.ontrack?.({track: new FakeTrack()});
+    const grid = states.at(-1)!.remoteScreens!;
+    manager.firstFrame(otherSession, grid[otherSession].stream!);
+    expect(grid[sid].stream).toBeTruthy();
+    expect(grid[otherSession].stream).not.toBe(grid[sid].stream);
+    expect(messages.filter(s => s.kind === "watch" && !s.preview)).toHaveLength(3);
+    vi.advanceTimersByTime(25_000);
+    expect(failing.closed).toBe(true);
+    expect(states.at(-1)?.remoteScreens?.[thirdSession].error).toContain("não respondeu");
+    expect(states.at(-1)?.remoteScreens?.[otherSession].stream).toBe(grid[otherSession].stream);
+    expect(manager.requestSelect(otherSession)).toBe(true);
+    expect(states.at(-1)?.remote).toBe(grid[otherSession].stream);
+    manager.setGrid(false);
+    expect(primary.closed).toBe(true);
+    expect(secondary.closed).toBe(false);
+    expect(states.at(-1)?.remoteScreens).toBeUndefined();
+    manager.dispose();
+  });
   it("aplica o modo econômico apenas à conexão solicitante e restaura o perfil ao desativar", async () => {
     const second = crypto.randomUUID(), secondClient = crypto.randomUUID();
     const {manager} = setup(host, hc);

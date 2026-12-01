@@ -54,6 +54,27 @@ try{
  check(peerMaps[3].filter(p=>!p.outgoing&&!p.preview&&!['closed','failed'].includes(p.pc.connectionState)).length===1,'Espectador mantém apenas um receptor de mídia ao vivo');
  check(peerMaps[0].some(p=>!p.outgoing&&!p.preview&&p.pc.connectionState==='connected')&&peerMaps[1].some(p=>!p.outgoing&&!p.preview&&p.pc.connectionState==='connected'),'Duas pessoas transmitem e assistem uma à outra simultaneamente');
  check(peerMaps.every(list=>list.filter(p=>!p.preview).every(p=>p.pc.connectionState==='connected')),'Conexões de mídia estabelecidas com transportes nativos');
+ const viewer = managers[3];
+ viewer.setGrid(true);
+ await wait(() => sessions.every(id => viewerState?.remoteScreens?.[id]?.stream?.getVideoTracks().length), 'três trilhas na grade');
+ const gridVideos = sessions.slice(1).map(id => {
+  const player = document.createElement('video');
+  player.muted = true;
+  player.playsInline = true;
+  player.srcObject = viewerState.remoteScreens[id].stream;
+  document.body.append(player);
+  firstVideoFrame(player, () => viewer.firstFrame(id, player.srcObject));
+  void player.play();
+  return player;
+ });
+ await wait(() => [video, ...gridVideos].every(player => player.videoWidth > 0 && player.currentTime > 0), 'três vídeos em movimento');
+ check(viewer.requestSelect(sessions[1]), 'Troca da transmissão em destaque na grade');
+ check(viewerState.remote === gridVideos[0].srcObject, 'Troca de destaque reaproveita o mesmo receptor');
+ check([...viewer.peers.values()].filter(p => !p.outgoing && !p.preview && p.pc.connectionState === 'connected').length === 3, 'Três receptores ao vivo simultaneamente');
+ const gridPeers = [...viewer.peers.values()].filter(p => !p.outgoing && !p.preview);
+ viewer.setGrid(false);
+ check(gridPeers.filter(p => p.pc.connectionState === 'connected').length === 1, 'Voltar a uma tela encerra apenas os receptores extras');
+ gridVideos.forEach(player => { player.srcObject = null; player.remove(); });
  check(messages.filter(m=>m.kind==='ice-batch').length>0,'Candidatos ICE enviados em lotes');
  managers.forEach(m=>m.dispose());check(peerMaps.flat().every(p=>p.pc.connectionState==='closed'),'Conexões encerradas ao sair');
  document.querySelector('#status').textContent='PASSOU — WebRTC real no mesmo navegador, mídia sintética, sem teste entre PCs ou áudio.';render();

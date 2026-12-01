@@ -1,6 +1,6 @@
 # Arquitetura e decisões
 
-> Multitelas: a migration 008 adiciona até três concessões independentes, seleção de uma tela, prévias P2P estáticas e perfis de captura. Veja [MULTITELAS.md](MULTITELAS.md).
+> A migration 008 adiciona até três concessões independentes e prévias P2P estáticas. Os espectadores podem abrir uma transmissão ou ver as telas lado a lado. Veja [MULTITELAS.md](MULTITELAS.md).
 
 > Revisão de consumo: os intervalos e otimizações atuais estão em [DESEMPENHO.md](DESEMPENHO.md). Os prazos descritos abaixo registram o desenho inicial.
 
@@ -50,7 +50,7 @@ Todos os participantes com convite têm autorização de transmissão no MVP. N�
 
 Uma única chamada `getDisplayMedia()` acontece diretamente no clique do usuário, antes de qualquer RPC que consuma a ativação transitória. O stream é encerrado se a concessão individual falhar. Track `ended` dispara a mesma limpeza de **Parar transmissão**.
 
-Cada transmissor cria ofertas apenas para sua própria sessão. Cada espectador solicita uma conexão com UUID novo e responde à oferta. Processamento SDP é serializado; candidatos são enfileirados até `remoteDescription`. Mensagens de outra sessão, de outro client ou de uma conexão anterior são descartadas. As direções de envio e recebimento têm conexões independentes, permitindo compartilhamento mútuo sem glare. O servidor concede até três sessões de transmissão; cada pessoa recebe apenas a tela selecionada ao vivo. Um Broadcast `state-changed` antecipa a leitura do estado ao iniciar/parar, limitado a uma atualização por segundo; o payload não é autoridade e o snapshot é sempre relido no servidor.
+Cada transmissor cria ofertas apenas para sua própria sessão. O espectador solicita uma conexão com UUID novo para cada tela ao vivo e responde à oferta. Processamento SDP é serializado; candidatos são enfileirados até `remoteDescription`. Mensagens de outra sessão, de outro client ou de uma conexão anterior são descartadas. As direções de envio e recebimento têm conexões independentes, permitindo compartilhamento mútuo sem glare. O servidor concede até três sessões de transmissão. Cada espectador pode receber todas as transmissões dos demais participantes quando abre a grade. Um Broadcast `state-changed` antecipa a leitura do estado ao iniciar, parar ou alterar a capacidade. O cliente limita essa atualização a uma vez por segundo e relê o snapshot no servidor.
 
 Um peer é criado por espectador, reutilizando as trilhas da mesma captura. Watch repetido não cria peer duplicado. Novos espectadores obtêm a sessão atual via heartbeat e pedem a conexão. Falhas ICE no transmissor disparam restart limitado a três tentativas por peer; espectadores que continuam sem conexão reconstruem o peer após 20 s. Uma nova sessão fecha a anterior. Sem peers, as trilhas são desativadas; ao parar ou sair, são encerradas.
 

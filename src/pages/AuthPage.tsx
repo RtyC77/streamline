@@ -3,7 +3,8 @@ import { Brand } from "../components/Icon";
 import { authEmailRedirect } from "../config";
 import { Turnstile } from "../components/Turnstile";
 import { explain } from "../services/errors";
-import { prepareAuth, prepareClient, rememberSession } from "../services/supabase";
+import { isInternalAccountEmail, requestAccount } from "../services/accounts";
+import { prepareAuth, rememberSession } from "../services/supabase";
 
 type Mode = "login" | "register" | "forgot" | "reset";
 
@@ -16,14 +17,10 @@ const titles: Record<Mode, string> = {
 
 function authError(error: unknown, mode: Mode) {
   const code = error && typeof error === "object" && "code" in error ? error.code : "";
-  if (code === "invalid_credentials") return "E-mail ou senha inválidos.";
-  if (code === "email_not_confirmed") return "A conta ainda está pendente. Use o link de confirmação ou peça à administração para liberar o acesso.";
-  if (code === "unexpected_failure" && mode === "register")
-    return "Não foi possível criar a conta. Verifique se o nome de usuário está disponível.";
-  if (code === "over_email_send_rate_limit") {
-    const email = mode === "forgot" ? "de recuperação" : "de confirmação";
-    return `O serviço atingiu o limite de envio de e-mails. Se você já recebeu o link ${email}, use-o. Caso contrário, tente mais tarde.`;
-  }
+  if (code === "invalid_credentials") return "Usuário, e-mail ou senha inválidos.";
+  if (code === "email_not_confirmed") return "Este cadastro antigo está pendente. Peça à administração para liberar o acesso.";
+  if (code === "over_email_send_rate_limit" && mode === "forgot")
+    return "O serviço atingiu o limite de envio de e-mails. Use o link de recuperação que já recebeu ou tente mais tarde.";
   if (code === "email_address_not_authorized")
     return "O serviço de e-mail não está autorizado a enviar para esse endereço. Avise a administração do StreamLite.";
   if (code === "over_request_rate_limit")
@@ -39,9 +36,9 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
   const [busy, setBusy] = useState(false);
   const [captcha, setCaptcha] = useState("");
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
-  const [registeredEmail, setRegisteredEmail] = useState("");
-  const independentRegistration = import.meta.env.VITE_REGISTRATION_FUNCTION === "true";
-  const requiresCaptcha = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY) && mode !== "reset";
+  const [registeredUsername, setRegisteredUsername] = useState("");
+  const captchaConfigured = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY);
+  const requiresCaptcha = captchaConfigured && mode !== "reset";
   const hasPassword = mode !== "forgot";
   const newPassword = mode === "reset" || mode === "register";
 
@@ -56,7 +53,8 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
     event.preventDefault();
     if (busy) return;
     const fields = new FormData(event.currentTarget);
-    const email = String(fields.get("email") ?? "").trim();
+    const identifier = String(fields.get("identifier") ?? "").trim();
+    const username = String(fields.get("username") ?? "").trim();
     const password = String(fields.get("password") ?? "");
     if (newPassword && password !== fields.get("confirmation")) {
       setError("As senhas precisam ser iguais.");
@@ -71,45 +69,41 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
     setError("");
     setNotice("");
     try {
-      const auth = await prepareAuth();
       const options = { captchaToken: captcha || undefined };
       if (mode === "login") {
         rememberSession(fields.get("remember") === "on");
-        const { error } = await auth.signInWithPassword({ email, password, options });
-        if (error) throw error;
-      } else if (mode === "register" && independentRegistration) {
-        if (!captcha) throw new Error("A verificação de segurança do cadastro está indisponível.");
-        const api = await prepareClient();
-        const { data, error } = await api.functions.invoke<{ confirmation: "requested" | "pending" | "unknown" }>("register-account", {
-          body: { email, password, username: String(fields.get("username")).trim(), captcha },
-        });
-        if (error) {
-          const detail = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
-          throw new Error(typeof detail?.error === "string" ? detail.error : "O serviço de cadastro está indisponível. Tente mais tarde.");
+        const auth = await prepareAuth();
+        if (identifier.includes("@")) {
+          if (isInternalAccountEmail(identifier)) throw new Error("Usuário, e-mail ou senha inválidos.");
+          const { error } = await auth.signInWithPassword({ email: identifier, password, options });
+          if (error) throw error;
+        } else {
+          const unavailable = "O serviço de login está indisponível. Tente mais tarde.";
+          const tokens = await requestAccount<{ access_token: string; refresh_token: string }>(
+            { action: "login", identifier, password, captcha }, unavailable,
+          );
+          if (typeof tokens?.access_token !== "string" || typeof tokens?.refresh_token !== "string")
+            throw new Error(unavailable);
+          const { error } = await auth.setSession(tokens);
+          if (error) throw error;
         }
-        setRegisteredEmail(email);
-        changeMode("login", data?.confirmation === "pending"
-          ? "Conta criada. O e-mail não pôde ser enviado. Peça à administração para liberar o acesso."
-          : "Se a conta estiver pendente, use o link de confirmação ou peça à administração para liberar o acesso. Entre com o e-mail usado no cadastro.");
       } else if (mode === "register") {
-        const { error } = await auth.signUp({
-          email, password,
-          options: {
-            ...options,
-            data: { username: String(fields.get("username")).trim() },
-            emailRedirectTo: authEmailRedirect("/"),
-          },
-        });
-        if (error) throw error;
-        setRegisteredEmail(email);
-        changeMode("login", "Se a conta estiver pendente, use o link de confirmação ou peça à administração para liberar o acesso.");
+        if (!captcha) throw new Error("A verificação de segurança do cadastro está indisponível.");
+        const data = await requestAccount<{ ok: boolean }>(
+          { username, password, captcha }, "O serviço de cadastro está indisponível. Tente mais tarde.",
+        );
+        if (!data?.ok) throw new Error("O serviço de cadastro precisa ser atualizado. Avise a administração do StreamLite.");
+        setRegisteredUsername(username);
+        changeMode("login", "Conta criada. Entre com seu nome de usuário e senha.");
       } else if (mode === "forgot") {
-        const { error } = await auth.resetPasswordForEmail(email, {
+        if (isInternalAccountEmail(identifier)) throw new Error("Informe o e-mail de um cadastro antigo.");
+        const { error } = await (await prepareAuth()).resetPasswordForEmail(identifier, {
           ...options, redirectTo: authEmailRedirect("/recuperar"),
         });
         if (error) throw error;
         changeMode("login", "Se houver uma conta para esse e-mail, você receberá um link para redefinir a senha.");
       } else {
+        const auth = await prepareAuth();
         const { error } = await auth.updateUser({ password });
         if (error) throw error;
         const { error: signOutError } = await auth.signOut();
@@ -137,12 +131,13 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
             <label htmlFor="account-username">Nome de usuário</label>
             <input id="account-username" name="username" autoComplete="username" required
               pattern={String.raw`[A-Za-z0-9_.\-]{2,24}`} maxLength={24}
+              autoCapitalize="none" spellCheck={false}
               title="De 2 a 24 letras, números, pontos, hífens ou sublinhados." disabled={busy} />
           </>}
-          {mode !== "reset" && <>
-            <label htmlFor="account-email">E-mail</label>
-            <input id="account-email" name="email" type="email" required maxLength={254}
-              defaultValue={mode === "login" ? registeredEmail : undefined}
+          {(mode === "login" || mode === "forgot") && <>
+            <label htmlFor="account-identifier">{mode === "login" ? "Nome de usuário ou e-mail" : "E-mail do cadastro antigo"}</label>
+            <input id="account-identifier" name="identifier" type={mode === "forgot" ? "email" : "text"} required maxLength={254}
+              defaultValue={mode === "login" ? registeredUsername : undefined} autoCapitalize="none" spellCheck={false}
               autoComplete={mode === "login" ? "username" : "email"} disabled={busy} />
           </>}
           {hasPassword && <>
@@ -159,6 +154,9 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
           {mode === "login" && <label className="account-check">
             <input name="remember" type="checkbox" disabled={busy} /> Permanecer conectado
           </label>}
+          {(mode === "register" || mode === "forgot") && <p className="muted">
+            A recuperação por e-mail está disponível para contas cadastradas com e-mail.
+          </p>}
           {requiresCaptcha && <Turnstile key={captchaAttempt} onToken={setCaptcha} onError={setError} />}
           <button className="primary wide" disabled={busy || (requiresCaptcha && !captcha)}>
             {busy ? "Aguarde…" : mode === "forgot" ? "Enviar link" : mode === "reset" ? "Salvar senha" : mode === "register" ? "Cadastrar" : "Entrar"}
