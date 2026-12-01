@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, lazy, Suspense } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Brand, Icon } from "./components/Icon";
 import { AuthPage } from "./pages/AuthPage";
+import { preloadTurnstile } from "./components/Turnstile";
 import { HomePage } from "./pages/HomePage";
 import { loadProfile, type Profile } from "./services/accounts";
 import { explain } from "./services/errors";
@@ -14,7 +15,8 @@ const RoomPage = lazy(() =>
 const AdminPage = lazy(() =>
   import("./pages/AdminPage").then((module) => ({ default: module.AdminPage })),
 );
-const recoveryPath = location.pathname === "/recuperar";
+const path = location.pathname.replace(/\/$/, "") || "/";
+const recoveryPath = path === "/recuperar";
 const callbackParams = new URLSearchParams(location.hash.slice(1));
 const authCallbackFailed = callbackParams.has("error");
 const recoveryLink = recoveryPath && callbackParams.get("type") === "recovery" && callbackParams.has("access_token");
@@ -46,6 +48,7 @@ export function App() {
     let disposed = false;
     let unsubscribe: (() => void) | undefined;
     let pending: ReturnType<typeof setTimeout> | undefined;
+    if (!recoveryLink) preloadTurnstile();
     void prepareAuth().then((auth) => {
       if (disposed) return;
       const { data } = auth.onAuthStateChange((event) => {
@@ -109,7 +112,7 @@ export function App() {
       if (error) throw error;
       setProfile(undefined);
       setError("");
-      if (location.pathname === "/admin") location.replace("/");
+      if (path === "/admin") location.replace("/");
     } catch (cause) {
       setLogoutError(explain(cause));
     }
@@ -134,7 +137,7 @@ export function App() {
 
   return <>
     {logoutError && <p className="error" role="alert">{logoutError}</p>}
-    {location.pathname === "/admin" ? profile.role === "user" ?
+    {path === "/admin" ? profile.role === "user" ?
       <AccessState message="Acesso administrativo restrito." /> :
       <Suspense fallback={<AccessState busy message="Abrindo administração…" />}>
         <AdminPage key={profile.id} profile={profile} logout={signOut} />

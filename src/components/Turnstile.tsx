@@ -14,16 +14,21 @@ function load() {
     script.src =
       "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const fail = () => {
+      script.remove();
       loading = null;
       reject(
         new Error("Não foi possível carregar a verificação de segurança."),
       );
     };
+    script.onload = () => window.turnstile ? resolve() : fail();
+    script.onerror = fail;
     document.head.append(script);
   });
   return loading;
+}
+export function preloadTurnstile() {
+  if (import.meta.env.VITE_TURNSTILE_SITE_KEY) void load().catch(() => undefined);
 }
 export function Turnstile({
   onToken,
@@ -45,12 +50,12 @@ export function Turnstile({
             sitekey: key,
             theme: "dark",
             size: "compact",
-            callback: onToken,
-            "expired-callback": () => onToken(""),
-            "error-callback": () => onToken(""),
+            callback: (token: string) => { if (!disposed) onToken(token); },
+            "expired-callback": () => { if (!disposed) onToken(""); },
+            "error-callback": () => { if (!disposed) onToken(""); },
           });
       })
-      .catch((e: Error) => onError(e.message));
+      .catch((e: Error) => { if (!disposed) onError(e.message); });
     return () => {
       disposed = true;
       if (id) window.turnstile?.remove(id);

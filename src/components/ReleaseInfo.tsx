@@ -4,6 +4,34 @@ import { Icon } from "./Icon";
 
 const releases = [
   {
+    version: "0.4.3",
+    date: "2026-12-01",
+    label: "1º de dezembro de 2026",
+    sections: [
+      {
+        title: "Verificação de segurança",
+        changes: [
+          "O Turnstile começa a carregar em paralelo à consulta da sessão e mantém a verificação ao alternar entre login, cadastro e recuperação. O formulário mostra quando está aguardando a verificação e solicita um novo token após cada envio.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.4.2",
+    date: "2026-12-01",
+    label: "1º de dezembro de 2026",
+    sections: [
+      {
+        title: "Identidade do site e navegação",
+        changes: [
+          "O formulário de acesso identifica o StreamLite como plataforma independente e orienta a usar uma senha exclusiva para a conta.",
+          "Endereços inexistentes exibem uma página 404 com um link para o início.",
+          "A documentação de publicação, recuperação de senha e cadastro usa o endereço de produção streamline-cfw.pages.dev, e o changelog deixa de exibir o endereço antigo.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.4.1",
     date: "2026-12-01",
     label: "1º de dezembro de 2026",
@@ -127,7 +155,7 @@ const releases = [
       {
         title: "Endereço do site",
         changes: [
-          "Novo endereço do StreamLite após a publicação no Cloudflare Pages: https://streamlite-cfw.pages.dev/.",
+          "O StreamLite foi publicado no Cloudflare Pages.",
         ],
       },
       {

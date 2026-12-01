@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { Brand } from "../components/Icon";
 import { authEmailRedirect } from "../config";
 import { Turnstile } from "../components/Turnstile";
@@ -46,7 +46,6 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
     setMode(next);
     setError("");
     setNotice(message);
-    setCaptcha("");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -124,42 +123,47 @@ export function AuthPage({ recovery, initialMessage = "" }: { recovery?: boolean
       <Brand />
       <section className="entry-card account-card">
         <h1>{titles[mode]}</h1>
+        <p className="muted">
+          O StreamLite é uma plataforma independente. Use uma senha exclusiva para sua conta StreamLite.
+        </p>
         {notice && <p className="notice" role="status">{notice}</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <form key={mode} onSubmit={(event) => void submit(event)}>
-          {mode === "register" && <>
-            <label htmlFor="account-username">Nome de usuário</label>
-            <input id="account-username" name="username" autoComplete="username" required
-              pattern={String.raw`[A-Za-z0-9_.\-]{2,24}`} maxLength={24}
-              autoCapitalize="none" spellCheck={false}
-              title="De 2 a 24 letras, números, pontos, hífens ou sublinhados." disabled={busy} />
-          </>}
-          {(mode === "login" || mode === "forgot") && <>
-            <label htmlFor="account-identifier">{mode === "login" ? "Nome de usuário ou e-mail" : "E-mail do cadastro antigo"}</label>
-            <input id="account-identifier" name="identifier" type={mode === "forgot" ? "email" : "text"} required maxLength={254}
-              defaultValue={mode === "login" ? registeredUsername : undefined} autoCapitalize="none" spellCheck={false}
-              autoComplete={mode === "login" ? "username" : "email"} disabled={busy} />
-          </>}
-          {hasPassword && <>
-            <label htmlFor="account-password">{mode === "reset" ? "Nova senha" : "Senha"}</label>
-            <input id="account-password" name="password" type="password" required
-              minLength={newPassword ? 8 : undefined} disabled={busy}
-              autoComplete={newPassword ? "new-password" : "current-password"} />
-          </>}
-          {newPassword && <>
-            <label htmlFor="account-confirmation">Confirmar senha</label>
-            <input id="account-confirmation" name="confirmation" type="password" required
-              autoComplete="new-password" disabled={busy} />
-          </>}
-          {mode === "login" && <label className="account-check">
-            <input name="remember" type="checkbox" disabled={busy} /> Permanecer conectado
-          </label>}
-          {(mode === "register" || mode === "forgot") && <p className="muted">
-            A recuperação por e-mail está disponível para contas cadastradas com e-mail.
-          </p>}
+        <form onSubmit={(event) => void submit(event)}>
+          <Fragment key={mode}>
+            {mode === "register" && <>
+              <label htmlFor="account-username">Nome de usuário</label>
+              <input id="account-username" name="username" autoComplete="username" required
+                pattern={String.raw`[A-Za-z0-9_.\-]{2,24}`} maxLength={24}
+                autoCapitalize="none" spellCheck={false}
+                title="De 2 a 24 letras, números, pontos, hífens ou sublinhados." disabled={busy} />
+            </>}
+            {(mode === "login" || mode === "forgot") && <>
+              <label htmlFor="account-identifier">{mode === "login" ? "Nome de usuário ou e-mail" : "E-mail do cadastro antigo"}</label>
+              <input id="account-identifier" name="identifier" type={mode === "forgot" ? "email" : "text"} required maxLength={254}
+                defaultValue={mode === "login" ? registeredUsername : undefined} autoCapitalize="none" spellCheck={false}
+                autoComplete={mode === "login" ? "username" : "email"} disabled={busy} />
+            </>}
+            {hasPassword && <>
+              <label htmlFor="account-password">{mode === "reset" ? "Nova senha" : "Senha"}</label>
+              <input id="account-password" name="password" type="password" required
+                minLength={newPassword ? 8 : undefined} disabled={busy}
+                autoComplete={newPassword ? "new-password" : "current-password"} />
+            </>}
+            {newPassword && <>
+              <label htmlFor="account-confirmation">Confirmar senha</label>
+              <input id="account-confirmation" name="confirmation" type="password" required
+                autoComplete="new-password" disabled={busy} />
+            </>}
+            {mode === "login" && <label className="account-check">
+              <input name="remember" type="checkbox" disabled={busy} /> Permanecer conectado
+            </label>}
+            {(mode === "register" || mode === "forgot") && <p className="muted">
+              A recuperação por e-mail está disponível para contas cadastradas com e-mail.
+            </p>}
+          </Fragment>
           {requiresCaptcha && <Turnstile key={captchaAttempt} onToken={setCaptcha} onError={setError} />}
           <button className="primary wide" disabled={busy || (requiresCaptcha && !captcha)}>
-            {busy ? "Aguarde…" : mode === "forgot" ? "Enviar link" : mode === "reset" ? "Salvar senha" : mode === "register" ? "Cadastrar" : "Entrar"}
+            {busy ? "Aguarde…" : requiresCaptcha && !captcha ? "Aguardando verificação…" : mode === "forgot" ? "Enviar link" : mode === "reset" ? "Salvar senha" : mode === "register" ? "Cadastrar" : "Entrar"}
           </button>
         </form>
         <nav className="account-actions" aria-label="Opções de acesso">

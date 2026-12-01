@@ -34,7 +34,7 @@ Abra o endereço informado pelo Vite (normalmente `http://127.0.0.1:5173`). A in
 3. Em **Authentication → Sign In / Providers**, mantenha o provedor de e-mail habilitado para login. Desabilite o cadastro direto e **Allow anonymous sign-ins**.
 4. Aplique as migrations pendentes em ordem, até `202612010015_legacy_username_login.sql`, e publique a Edge Function de cadastro e login. [Procedimento de implantação e inicialização](docs/ADMINISTRACAO.md)
 5. Em **Realtime Settings**, **desative Allow public access**. Todos os canais da aplicação usam `private: true`. Não desative RLS. As migrations criam políticas em `realtime.messages`, onde o Supabase já mantém RLS habilitada.
-6. Em **Authentication → URL Configuration**, configure **Site URL** com o endereço HTTPS do StreamLite publicado. Em **Redirect URLs**, cadastre a raiz com barra final (`https://streamlite-cfw.pages.dev/`) e o caminho de recuperação (`https://streamlite-cfw.pages.dev/recuperar`). Para usar o mesmo endereço público nos e-mails solicitados a partir de outra origem, defina `VITE_AUTH_SITE_URL` no build. Configure também o SMTP. Se usar CAPTCHA, habilite **Cloudflare Turnstile** na proteção contra abuso do Supabase, configure o segredo apenas no painel Auth, e a site key pública em `VITE_TURNSTILE_SITE_KEY`.
+6. Em **Authentication → URL Configuration**, configure **Site URL** com o endereço HTTPS do StreamLite publicado. Em **Redirect URLs**, cadastre a raiz com barra final (`https://streamline-cfw.pages.dev/`) e o caminho de recuperação (`https://streamline-cfw.pages.dev/recuperar`). Para usar o mesmo endereço público nos e-mails solicitados a partir de outra origem, defina `VITE_AUTH_SITE_URL` no build. Configure também o SMTP. Se usar CAPTCHA, habilite **Cloudflare Turnstile** na proteção contra abuso do Supabase, configure o segredo apenas no painel Auth, e a site key pública em `VITE_TURNSTILE_SITE_KEY`.
 7. No Turnstile, autorize o domínio de produção e o hostname local que você usar no cadastro. Configure o segredo e as origens autorizadas da Edge Function. [Procedimento de cadastro](docs/ADMINISTRACAO.md)
 8. Configure limites de Auth e monitore abuso de cadastro e recuperação. Use um projeto separado para testes automatizados que exigirem CAPTCHA desativado.
 9. Habilite o Supabase Cron e execute `supabase/maintenance.sql` após aplicar as migrations. Uma sala vazia aceita entradas por dez segundos e depois desaparece do catálogo. Quando a saída não chega ao servidor, os dez segundos começam após a presença expirar por falta de heartbeat. O Cron remove os registros vencidos.
@@ -113,15 +113,15 @@ Se a função opcional estiver configurada e falhar, a aplicação mostra um err
 
    Se o diretório já estiver em Git, pule `git init`. Se `origin` já existir, confira-o com `git remote -v` e use o destino correto.
 
-2. No Cloudflare, abra **Workers & Pages → Create → Pages → Connect to Git**, selecione o repositório e use `streamlite-cfw` como nome do projeto.
+2. No Cloudflare, abra **Workers & Pages** e selecione o projeto `streamline`, vinculado ao repositório de produção.
 3. Selecione a branch de produção, normalmente `main`.
 4. Use **React (Vite)**, comando **`npm run build`** e diretório de saída **`dist`**. A raiz é a raiz deste projeto. Configure `NODE_VERSION=24` se a imagem não usar uma versão compatível.
 5. Em Settings → Variables and Secrets, cadastre as variáveis públicas `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` e as opções necessárias de `.env.example`. Configure Production e Preview separadamente. Se usar Supabase com domínio personalizado, atualize os hosts em `public/_headers`.
-6. Publique e confirme que a URL de produção é [streamlite-cfw.pages.dev](https://streamlite-cfw.pages.dev/).
+6. Publique e confirme que a URL de produção é [streamline-cfw.pages.dev](https://streamline-cfw.pages.dev/).
 7. Atualize a Site URL e os redirecionamentos do Supabase Auth. Se estiverem em uso, atualize também `VITE_AUTH_SITE_URL`, os hostnames do Turnstile e as origens das funções de cadastro e TURN.
 8. Execute o checklist manual usando a URL HTTPS publicada. Cada push na branch configurada gera um novo deploy. Variáveis Vite entram **no build**: alterá-las exige novo deploy.
 
-`public/_headers` prepara CSP, proteção contra framing, `Referrer-Policy` e a política de dispositivos. A câmera é permitida na própria origem e o microfone é bloqueado. `public/_redirects` prepara fallback estático para a aplicação. Valide os headers na URL publicada; o Vite de desenvolvimento não aplica esses arquivos do Cloudflare. TURN é transporte WebRTC, não um endpoint HTTP que deva ser adicionado à CSP.
+`public/_headers` prepara CSP, proteção contra framing, `Referrer-Policy` e a política de dispositivos. A câmera é permitida na própria origem e o microfone é bloqueado. `public/_redirects` encaminha apenas as rotas conhecidas para a aplicação. O Cloudflare Pages serve `404.html` para endereços inexistentes. Valide os headers na URL publicada, pois o Vite de desenvolvimento usa sua própria configuração. TURN é transporte WebRTC, não um endpoint HTTP que deva ser adicionado à CSP.
 
 O workflow `.github/workflows/ci.yml` executa os testes e o build em pushes/PRs. A hospedagem automática ocorre pela integração Git do Pages, sem token Cloudflare no frontend. Não foi criado repositório remoto nem realizado deploy nesta entrega: não foram fornecidos projeto Supabase, credenciais ou destino GitHub/Cloudflare.
 
