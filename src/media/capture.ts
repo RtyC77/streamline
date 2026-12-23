@@ -1,4 +1,5 @@
 import {defaultProfile,videoProfile,type CaptureProfile} from './profile';
+import {captureWindowAudio,desktopBridge} from './desktop-audio';
 export interface CaptureInfo {
   dispose?:()=>void;
   stream: MediaStream;
@@ -42,7 +43,7 @@ export async function captureGame(profile:CaptureProfile=defaultProfile): Promis
       displaySurface: "window",
       frameRate: { ideal: target.fps, max: target.fps },
     },
-    audio: {
+    audio: desktopBridge() && !allowSystemAudio ? false : {
       channelCount: { ideal: 2 },
       echoCancellation: false,
       noiseSuppression: false,
@@ -53,9 +54,12 @@ export async function captureGame(profile:CaptureProfile=defaultProfile): Promis
     selfBrowserSurface: "exclude",
     surfaceSwitching: "exclude",
   };
-  const stream = await navigator.mediaDevices.getDisplayMedia(options);
+  const { stream, dispose } = profile.windowAudio
+    ? await captureWindowAudio(options.video)
+    : { stream: await navigator.mediaDevices.getDisplayMedia(options), dispose: undefined };
   const video = stream.getVideoTracks()[0];
   if (!video) {
+    dispose?.();
     stream.getTracks().forEach((t) => t.stop());
     throw new Error("O navegador não retornou vídeo. Selecione outra janela.");
   }
@@ -64,7 +68,7 @@ export async function captureGame(profile:CaptureProfile=defaultProfile): Promis
   // Fail closed unless the user explicitly opted into system-wide audio.
   const surface = video.getSettings().displaySurface;
   const scopedSurface = surface === "browser";
-  if (!scopedSurface && !allowSystemAudio)
+  if (!scopedSurface && !allowSystemAudio && !profile.windowAudio)
     for (const audio of stream.getAudioTracks()) {
       audio.stop();
       stream.removeTrack(audio);
@@ -79,11 +83,14 @@ export async function captureGame(profile:CaptureProfile=defaultProfile): Promis
   video.contentHint = "motion";
   return {
     stream,
+    ...(dispose ? { dispose } : {}),
     profile,
     settings: video.getSettings(),
     tuning,
     audio: stream.getAudioTracks().length
-      ? scopedSurface
+      ? profile.windowAudio
+        ? "Áudio do aplicativo da janela compartilhada"
+        : scopedSurface
         ? "Trilha de áudio da aba capturada"
         : "Áudio do sistema capturado: pode incluir jogo, YouTube e outros aplicativos."
       : !scopedSurface && !allowSystemAudio

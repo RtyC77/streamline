@@ -4,6 +4,7 @@ export interface CaptureProfile {
  resolution: typeof captureResolutions[number];
  fps: typeof captureFrameRates[number];
  systemAudio?: boolean;
+ windowAudio?: boolean;
 }
 export const defaultProfile:CaptureProfile={resolution:720,fps:30};
 const resolutionTargets = {
@@ -14,6 +15,7 @@ const resolutionTargets = {
 export function videoProfile(profile:CaptureProfile=defaultProfile){
  if(!captureResolutions.includes(profile.resolution)||!captureFrameRates.includes(profile.fps))throw new Error('Selecione 480p, 720p ou 1080p e 24, 30, 48 ou 60 FPS.');
  if(profile.systemAudio!==undefined&&typeof profile.systemAudio!=='boolean')throw new Error('Opção de áudio inválida.');
+ if((profile.windowAudio!==undefined&&typeof profile.windowAudio!=='boolean')||(profile.windowAudio&&profile.systemAudio))throw new Error('Opção de áudio inválida.');
  const {width, bitrate, minBitrate} = resolutionTargets[profile.resolution];
  return {width,height:profile.resolution,fps:profile.fps,bitrate:bitrate * Math.max(1, profile.fps / 30),minBitrate};
 }

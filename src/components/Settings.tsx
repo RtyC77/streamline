@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import {defaultProfile,videoProfile,type CaptureProfile} from '../media/profile';
+import {desktopBridge} from '../media/desktop-audio';
 export function Settings({
   onClose,
   diagnostics,
@@ -57,7 +58,7 @@ export function Settings({
         </div>
         <div>
           <dt>Fonte de áudio permitida</dt>
-          <dd>{profile.systemAudio?'Áudio do sistema permitido: pode incluir outros aplicativos.':'Apenas a aba selecionada. Áudio do sistema desativado.'}</dd>
+          <dd>{profile.windowAudio ? 'Aplicativo da janela compartilhada.' : profile.systemAudio ? 'Áudio do sistema permitido: pode incluir outros aplicativos.' : desktopBridge() ? 'Compartilhamento de tela sem áudio.' : 'Apenas a aba selecionada. Áudio do sistema desativado.'}</dd>
         </div>
         <div>
           <dt>Sinalização</dt>

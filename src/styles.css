@@ -25,6 +25,12 @@
   min-height: 100dvh;
   padding: 24px 16px;
 }
+.account-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.account-layout .account-shell { flex: 1; min-height: 0; }
 .account-card { width: min(100%, 440px); }
 .account-card h1 { font-size: 24px; margin: 0 0 20px; }
 .about-card { width: min(100%, 680px); line-height: 1.6; }
@@ -385,6 +391,35 @@ h2 {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
+}
+.desktop-action { position: relative; }
+.desktop-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.desktop-control:hover { border-color: var(--accent); }
+.desktop-status {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-start: 0;
+  width: min(245px, calc(100vw - 48px));
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
 }
 .release-trigger {
   justify-content: flex-start;

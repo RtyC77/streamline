@@ -4,6 +4,37 @@ import { Icon } from "./Icon";
 
 const releases = [
   {
+    version: "0.5.1",
+    date: "2026-12-23",
+    label: "23 de dezembro de 2026",
+    sections: [
+      {
+        title: "Download e atualização do desktop",
+        changes: [
+          "O botão Baixar para Windows aparece antes da versão e do changelog na tela de entrada e página inicial. Ele inicia o download da versão pública mais recente pelo GitHub.",
+          "O botão Atualizar desktop verifica novas versões, baixa o instalador assinado e pede confirmação antes de reiniciar e atualizar a instalação existente.",
+          "As releases do Windows incluem o instalador, os metadados de atualização e o mapa de blocos necessários ao atualizador do aplicativo.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.5.0",
+    date: "2026-12-23",
+    label: "23 de dezembro de 2026",
+    sections: [
+      {
+        title: "StreamLine Desktop para Windows",
+        changes: [
+          "O desktop carrega o StreamLine publicado e usa as mesmas contas, salas e transmissões do site. As atualizações do site aparecem ao reabrir ou recarregar o app.",
+          "Ao compartilhar uma janela, o desktop permite transmitir apenas o áudio do aplicativo associado à janela escolhida. Áudio de todo o sistema continua disponível com confirmação no seletor de fontes.",
+          "O projeto pode gerar um instalador Windows x64 e preparar uma release assinada para download no GitHub Releases.",
+          "As dependências de desenvolvimento do Vite e de empacotamento foram atualizadas para corrigir alertas da auditoria de dependências.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.4.3",
     date: "2026-12-01",
     label: "1º de dezembro de 2026",

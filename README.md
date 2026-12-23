@@ -8,6 +8,8 @@ Até três pessoas podem compartilhar telas. Escolha uma transmissão ou veja as
 
 A revisão de consumo, os resultados reproduzíveis e a migration adicional estão em [docs/DESEMPENHO.md](docs/DESEMPENHO.md).
 
+O [StreamLine Desktop para Windows](docs/DESKTOP.md) usa o site publicado e permite compartilhar o áudio do aplicativo da janela selecionada. O guia descreve o instalador e o fluxo de assinatura para o GitHub Releases.
+
 ## 1. Rodar pela primeira vez
 
 Somente quem desenvolve/publica precisa de Node.js 24 LTS, npm e, opcionalmente, Git. Seus amigos só precisam de Chrome ou Edge atualizado no Windows e do link do site.

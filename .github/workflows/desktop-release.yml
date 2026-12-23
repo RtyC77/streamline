@@ -1,0 +1,76 @@
+name: Preparar instalador Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Gerar instalador assinado
+        run: npm run desktop:build
+        env:
+          STREAMLINE_SIGN_WINDOWS: '1'
+          STREAMLINE_SIGN_ENDPOINT: ${{ vars.STREAMLINE_SIGN_ENDPOINT }}
+          STREAMLINE_SIGN_ACCOUNT: ${{ vars.STREAMLINE_SIGN_ACCOUNT }}
+          STREAMLINE_SIGN_PROFILE: ${{ vars.STREAMLINE_SIGN_PROFILE }}
+          STREAMLINE_SIGN_PUBLISHER: ${{ vars.STREAMLINE_SIGN_PUBLISHER }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      - name: Verificar assinatura do instalador e do aplicativo
+        shell: pwsh
+        run: |
+          $installer = Get-Item 'dist-desktop/StreamLine-Desktop-Setup.exe'
+          $app = Get-Item 'dist-desktop/win-unpacked/StreamLine Desktop.exe'
+          foreach ($file in @($installer, $app)) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+              throw "Assinatura inválida ou sem carimbo de data e hora: $($file.Name)."
+            }
+          }
+          Get-Item 'dist-desktop/latest.yml', 'dist-desktop/StreamLine-Desktop-Setup.exe.blockmap'
+          if (!(Select-String -LiteralPath 'dist-desktop/win-unpacked/resources/app-update.yml' -Pattern '^publisherName:' -Quiet)) {
+            throw 'A configuração de atualização precisa identificar o publicador.'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamLine-Desktop-Windows-x64
+          path: |
+            dist-desktop/StreamLine-Desktop-Setup.exe
+            dist-desktop/StreamLine-Desktop-Setup.exe.blockmap
+            dist-desktop/latest.yml
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: StreamLine-Desktop-Windows-x64
+          path: installers
+      - name: Criar rascunho no GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          gh release create "v${version}" installers/StreamLine-Desktop-Setup.exe \
+            installers/StreamLine-Desktop-Setup.exe.blockmap installers/latest.yml \
+            --draft --target "$GITHUB_SHA" --title "StreamLine Desktop ${version}" \
+            --notes 'Instalador assinado do StreamLine Desktop para Windows x64.'

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Brand, Icon } from "../components/Icon";
+import { Icon } from "../components/Icon";
 import { configured } from "../config";
 import { updateOwnUsername, type Profile } from "../services/accounts";
 import { createListedRoom, enter, inviteLink, isRoomId, joinListedRoom, listRooms, parseRoomLink, type ListedRoom } from "../services/rooms";
 import { explain } from "../services/errors";
 import type { Entry } from "../types";
 import {RoomCapacity,DEFAULT_CAPACITY} from '../components/RoomCapacity';
-import { ReleaseInfo } from "../components/ReleaseInfo";
+import { SiteBrand } from "../components/SiteBrand";
 
 type EntryDialog =
   | { kind: "create" }
@@ -133,10 +133,7 @@ export function HomePage({
   return (
     <div className="home">
       <header className="home-header">
-        <div className="home-brand">
-          <Brand />
-          <ReleaseInfo />
-        </div>
+        <SiteBrand />
         <div className="account-actions">
           {profile.can_create_rooms && (
             <button className="primary" type="button" aria-haspopup="dialog" disabled={busy || !configured}

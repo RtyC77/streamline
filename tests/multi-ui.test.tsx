@@ -1,9 +1,24 @@
 import {afterEach,describe,it,expect,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ShareOptions} from '../src/components/ShareOptions';
+import {SiteBrand} from '../src/components/SiteBrand';
 import {RoomPage} from '../src/pages/RoomPage';
 import {validStill} from '../src/media/still';
 afterEach(()=>vi.unstubAllGlobals());
+describe('Download e atualização do desktop', () => {
+  it('coloca o download direto do GitHub antes do changelog no navegador', () => {
+    const html = renderToStaticMarkup(<SiteBrand />);
+    expect(html).toContain('https://github.com/RtyC77/streamline/releases/latest/download/StreamLine-Desktop-Setup.exe');
+    expect(html.indexOf('Baixar para Windows')).toBeLessThan(html.indexOf('release-trigger'));
+  });
+
+  it('oferece a atualização da instalação atual no desktop', () => {
+    vi.stubGlobal('window', { streamlineDesktop: { update: vi.fn() } });
+    const html = renderToStaticMarkup(<SiteBrand />);
+    expect(html).toContain('Atualizar desktop');
+    expect(html).not.toContain('/releases/latest/download/');
+  });
+});
 describe('Compartilhamento e seleção',()=>{
  it('oferece áudio do sistema desmarcado e avisa sobre outros aplicativos',()=>{
   const html=renderToStaticMarkup(<ShareOptions onClose={()=>{}} onShare={()=>{}}/>);
