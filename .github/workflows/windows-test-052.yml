@@ -1,0 +1,57 @@
+name: Publicar instalador de teste 0.5.2
+
+on:
+  push:
+    branches: [codex/windows-test-052]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7920e952d5da066189cd05f335ac63b475d5306e
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run desktop:build
+      - name: Verificar a versão de teste
+        shell: pwsh
+        run: |
+          $file = Get-Item 'dist-desktop/StreamLine-Desktop-Setup.exe'
+          if ($file.VersionInfo.ProductVersion -ne '0.5.2') { throw 'Versão do instalador incorreta.' }
+          if ((Get-AuthenticodeSignature -LiteralPath $file.FullName).Status -ne 'NotSigned') {
+            throw 'Esperado o instalador de teste sem assinatura.'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streamline-windows-052-test
+          path: dist-desktop/StreamLine-Desktop-Setup.exe
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: streamline-windows-052-test
+          path: installer
+      - name: Publicar como release mais recente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: 7920e952d5da066189cd05f335ac63b475d5306e
+        run: |
+          gh release create v0.5.2-test installer/StreamLine-Desktop-Setup.exe \
+            --repo RtyC77/streamline --target "$RELEASE_COMMIT" --latest \
+            --title 'StreamLine Desktop 0.5.2 — teste sem assinatura' \
+            --notes 'Novo ícone do StreamLine para Windows x64. O app abre o catálogo redesenhado assim que a versão web estiver publicada. Este instalador de teste é distribuído sem assinatura digital e a instalação é manual.'
