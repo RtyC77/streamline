@@ -4,6 +4,22 @@ import { Icon } from "./Icon";
 
 const releases = [
   {
+    version: "0.5.2",
+    date: "2026-12-23",
+    label: "23 de dezembro de 2026",
+    sections: [
+      {
+        title: "Nova interface do StreamLite",
+        changes: [
+          "O catálogo agora tem navegação lateral, cartões de salas e painel de participantes em três colunas. As telas menores reorganizam essas áreas para manter os controles acessíveis.",
+          "As buscas localizam salas e participantes no catálogo. Os filtros usam os nomes das salas, o tipo de acesso e o estado real das transmissões.",
+          "O painel de ações rápidas permite copiar um link de sala e abrir a seleção de compartilhamento depois de criar uma sala.",
+          "A nova paleta e o ícone de transmissão aparecem no site, no seletor de fontes e no app para Windows.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.5.1",
     date: "2026-12-23",
     label: "23 de dezembro de 2026",
@@ -249,8 +265,7 @@ export function ReleaseInfo() {
         aria-label={`Changelog, versão ${version}`}
         onClick={() => dialog.current?.showModal()}
       >
-        <span className="beta-stamp">Beta</span>
-        <span className="release-version">v{version}</span>
+        <span className="beta-stamp">Beta <span className="release-version">v{version}</span></span>
         <span className="release-label">Changelog</span>
       </button>
       <dialog ref={dialog} className="release-dialog" aria-labelledby={title}>

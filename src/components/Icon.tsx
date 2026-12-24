@@ -8,6 +8,12 @@ const paths = {
   arrow: "M5 12h14 M13 6l6 6-6 6",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
   refresh: "M20 7v5h-5M4 17v-5h5m-4-2a7 7 0 0 1 12-5l3 3M4 16l3 3a7 7 0 0 0 12-5",
+  search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2 5.3 5.3",
+  folder: "M3 6h6l2 2h10v11H3z",
+  broadcast: "M12 12h.01M9 9a4 4 0 0 0 0 6m6-6a4 4 0 0 1 0 6M6 6a8 8 0 0 0 0 12M18 6a8 8 0 0 1 0 12",
+  record: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  code: "m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16",
+  book: "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14",
   chevronDown: "m6 9 6 6 6-6",
   link: "m10 13 4-4 M8 15l-2 2a3 3 0 0 1-4-4l5-5a3 3 0 0 1 4 0 M16 9l2-2a3 3 0 0 1 4 4l-5 5a3 3 0 0 1-4 0",
   copy: "M9 9h12v12H9z M15 5V3H3v12h2",
@@ -57,9 +63,7 @@ export function Icon({
 export function Brand() {
   return (
     <span className="brand">
-      <span className="brand-mark">
-        <Icon name="play" size={19} />
-      </span>
+      <img className="brand-mark" src="/streamline-icon.png" alt="" width="32" height="32" />
       Stream<span className="brand-lite">Lite</span>
     </span>
   );

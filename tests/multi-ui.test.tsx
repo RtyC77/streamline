@@ -2,14 +2,15 @@ import {afterEach,describe,it,expect,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ShareOptions} from '../src/components/ShareOptions';
 import {SiteBrand} from '../src/components/SiteBrand';
+import {matchesRoom, RoomCard} from '../src/components/RoomDirectory';
 import {RoomPage} from '../src/pages/RoomPage';
 import {validStill} from '../src/media/still';
 afterEach(()=>vi.unstubAllGlobals());
 describe('Download e atualização do desktop', () => {
-  it('coloca o download direto do GitHub antes do changelog no navegador', () => {
+  it('coloca o download direto do GitHub ao lado do changelog no navegador', () => {
     const html = renderToStaticMarkup(<SiteBrand />);
     expect(html).toContain('https://github.com/RtyC77/streamline/releases/latest/download/StreamLine-Desktop-Setup.exe');
-    expect(html.indexOf('Baixar para Windows')).toBeLessThan(html.indexOf('release-trigger'));
+    expect(html.indexOf('release-trigger')).toBeLessThan(html.indexOf('Baixar para Windows'));
   });
 
   it('oferece a atualização da instalação atual no desktop', () => {
@@ -17,6 +18,23 @@ describe('Download e atualização do desktop', () => {
     const html = renderToStaticMarkup(<SiteBrand />);
     expect(html).toContain('Atualizar desktop');
     expect(html).not.toContain('/releases/latest/download/');
+  });
+});
+describe('Catálogo de salas', () => {
+  const room = {
+    id: 'sala', name: 'Sala de Estudos', access_mode: 'private' as const, max_members: 5,
+    participants: [{ nickname: 'João', sharing: true }],
+  };
+
+  it('usa os dados da sala para os filtros e para o selo ao vivo', () => {
+    expect(matchesRoom(room, 'Estudos', 'joao')).toBe(true);
+    expect(matchesRoom(room, 'Privadas', '')).toBe(true);
+    expect(matchesRoom(room, 'Jogos', '')).toBe(false);
+    expect(matchesRoom({ ...room, participants: [] }, 'Ao vivo', '')).toBe(false);
+    const html = renderToStaticMarkup(<RoomCard room={room} busy={false} pending={false} featured onEnter={() => {}} />);
+    expect(html).toContain('Ao vivo');
+    expect(html).toContain('1 de 5 participantes');
+    expect(html).toContain('aria-haspopup="dialog"');
   });
 });
 describe('Compartilhamento e seleção',()=>{

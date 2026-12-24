@@ -4,7 +4,7 @@ const { join } = require('node:path');
 function chooseSource(parent, sources, modes) {
   const dialog = new BrowserWindow({
     parent, modal: true, show: false, width: 760, height: 590,
-    autoHideMenuBar: true, title: 'Escolher o que compartilhar', backgroundColor: '#181b22',
+    autoHideMenuBar: true, title: 'Escolher o que compartilhar', backgroundColor: '#0b0e17',
     webPreferences: { preload: join(__dirname, 'picker-preload.cjs'), sandbox: true, contextIsolation: true },
   });
   const items = sources.map(source => ({ id: source.id, name: source.name, image: source.thumbnail.toDataURL() }));

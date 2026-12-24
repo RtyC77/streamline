@@ -76,7 +76,7 @@ ipcMain.handle('streamline:update-desktop', event => {
 function openWindow() {
   window = new BrowserWindow({
     title: 'StreamLine Desktop', width: 1240, height: 820,
-    backgroundColor: '#13151a', autoHideMenuBar: true,
+    backgroundColor: '#0b0e17', autoHideMenuBar: true,
     icon: join(__dirname, 'icon.ico'),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'), partition: 'persist:streamline',

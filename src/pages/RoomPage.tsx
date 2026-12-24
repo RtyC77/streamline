@@ -41,6 +41,7 @@ export function RoomPage({
   onLeave,
   accountActions,
   onLogout,
+  startSharing = false,
 }: {
   initial: Snapshot;
   self: string;
@@ -48,6 +49,7 @@ export function RoomPage({
   onLeave: (reason?: string) => void;
   accountActions?: ReactNode;
   onLogout?: () => void;
+  startSharing?: boolean;
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const streams=activeStreams(snapshot);
@@ -95,6 +97,12 @@ export function RoomPage({
   const [viewerEconomy, setViewerEconomy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState(false);
+  const quickSharePending = useRef(startSharing);
+  useEffect(() => {
+    if (!ready || connection !== "Conectado" || !quickSharePending.current) return;
+    quickSharePending.current = false;
+    if (captureSupported()) setShareOptions(true);
+  }, [ready, connection]);
   const [kicking, setKicking] = useState<string | null>(null);
   const kick = async (user: string) => {
     if (kicking) return;

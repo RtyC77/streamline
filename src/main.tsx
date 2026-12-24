@@ -4,6 +4,7 @@ import { App } from "./App";
 import { AboutPage } from "./pages/AboutPage";
 import { Brand } from "./components/Icon";
 import "./styles.css";
+import "./directory.css";
 const path = location.pathname.replace(/\/$/, "") || "/";
 const aboutPath = path === "/sobre";
 const appPath = path === "/" || path === "/admin" || path === "/recuperar";

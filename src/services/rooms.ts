@@ -51,8 +51,18 @@ export interface ListedRoom {
   participants: { nickname: string; sharing: boolean }[];
 }
 
-export const listRooms = (offset: number) =>
-  rpc<ListedRoom[]>("list_rooms", { p_limit: 26, p_offset: offset });
+export const listRooms = (offset: number, limit = 26) =>
+  rpc<ListedRoom[]>("list_rooms", { p_limit: limit, p_offset: offset });
+
+export async function listRoomDirectory() {
+  const pageSize = 50;
+  const rooms = new Map<string, ListedRoom>();
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await listRooms(offset, pageSize);
+    for (const room of page) rooms.set(room.id, room);
+    if (page.length < pageSize) return [...rooms.values()];
+  }
+}
 
 export const createListedRoom = (nickname: string, capacity: number, access: "public" | "private", password: string) =>
   rpc<Entry>("create_listed_room", {

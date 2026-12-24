@@ -148,7 +148,7 @@ export function App() {
 
 function Rooms({ profile, email, logout }: { profile: Profile; email?: string; logout: () => void }) {
   const [message, setMessage] = useState("");
-  const [room, setRoom] = useState<{ entry: Entry; invite: string } | null>(null);
+  const [room, setRoom] = useState<{ entry: Entry; invite: string; startSharing: boolean } | null>(null);
   const leave = useCallback((reason?: string) => {
     setMessage(reason ?? "");
     setRoom(null);
@@ -162,19 +162,14 @@ function Rooms({ profile, email, logout }: { profile: Profile; email?: string; l
   return room ? (
     <Suspense fallback={<p role="status">Abrindo sala…</p>}>
       <RoomPage initial={room.entry} self={profile.id} invite={room.invite} onLeave={leave}
-        accountActions={adminLink} onLogout={logout} />
+        accountActions={adminLink} onLogout={logout} startSharing={room.startSharing} />
     </Suspense>
   ) : (
     <HomePage profile={profile} email={email} message={message}
-      accountActions={<>
-        {adminLink}
-        <button type="button" className="account-control account-control--exit" onClick={logout}>
-          <Icon name="exit" size={16} /> Sair da conta
-        </button>
-      </>}
-      onEnter={(entry, invite) => {
+      adminAction={adminLink} onLogout={logout}
+      onEnter={(entry, invite, startSharing) => {
         setMessage("");
-        setRoom({ entry, invite });
+        setRoom({ entry, invite, startSharing });
       }}
     />
   );

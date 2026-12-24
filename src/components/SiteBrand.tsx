@@ -26,6 +26,7 @@ export function SiteBrand() {
   return (
     <div className="home-brand">
       <Brand />
+      <ReleaseInfo />
       <div className="desktop-action">
         {update ? (
           <button className="desktop-control" type="button" disabled={busy} aria-busy={busy} onClick={checkForUpdate}>
@@ -39,7 +40,6 @@ export function SiteBrand() {
         )}
         <span className={status ? "desktop-status" : undefined} role="status">{status}</span>
       </div>
-      <ReleaseInfo />
     </div>
   );
 }
